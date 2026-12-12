@@ -1,0 +1,36 @@
+id: granite-3.0-8b-sft-lora-fast
+version: 1
+label: "Granite 3.0 8B · Instruction tuning · LoRA · 1×24GB · fast"
+description: "IBM Granite 3.0 8B SFT. The enterprise-leaning 8B alternative to Llama/Mistral."
+status: stable
+
+applies_to_models: [granite-3.0-8b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Granite 3.0 8B uses Llama architecture with IBM's enterprise-tuned training corpus.
+  Unsloth's Llama path covers it identically to llama-3.1-8b. The differentiator is
+  the IBM training data (RAG, tool use, low hallucination on enterprise tasks).
+adapter: lora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 4
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 2e-4
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

@@ -1,0 +1,46 @@
+[package]
+name        = "onrup-api"
+description = "HTTP API for onrup. Axum-based; magic-link + JWT + API keys."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[dependencies]
+onrup-core    = { path = "../onrup-core" }
+onrup-db      = { path = "../onrup-db" }
+onrup-storage = { path = "../onrup-storage" }
+
+aws-sdk-s3     = { workspace = true }
+reqwest        = { workspace = true }
+axum           = { workspace = true, features = ["multipart"] }
+tower          = { workspace = true }
+tower-http     = { workspace = true }
+tokio          = { workspace = true }
+sqlx           = { workspace = true }
+
+serde          = { workspace = true }
+serde_json     = { workspace = true }
+
+ed25519-dalek  = { workspace = true }
+rand           = { workspace = true }
+base64         = { workspace = true }
+blake3         = "1"
+# Stripe webhook signatures are HMAC-SHA256 over the raw request body.
+hmac           = "0.12"
+sha2           = "0.10"
+
+futures            = { workspace = true }
+async-stream       = "0.3"
+time           = { workspace = true }
+uuid           = { workspace = true }
+anyhow         = { workspace = true }
+thiserror      = { workspace = true }
+tracing        = { workspace = true }
+
+# Email transport (console driver locally; SES/Postmark wired in later).
+lettre         = { workspace = true }
+
+[lints]
+workspace = true

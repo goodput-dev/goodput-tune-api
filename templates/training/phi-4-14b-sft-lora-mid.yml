@@ -1,0 +1,37 @@
+id: phi-4-14b-sft-lora-mid
+version: 1
+label: "Phi-4 14B · Instruction tuning · LoRA · 1×48GB · mid"
+description: "Phi-4 14B SFT. Microsoft claims this 14B benchmarks like 32B-class models."
+status: stable
+
+applies_to_models: [phi-4-14b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Phi-4 14B is one of unsloth's headline-supported models (per the unsloth blog: 2× faster,
+  70% less memory, 128K context support on 48GB cards). 48GB target gives room for
+  longer-context work without spilling. A40 is the budget 48GB pick.
+adapter: lora
+gpu_class: a40-48g
+expected_minutes_per_1k_rows: 7
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1.5e-4
+  num_epochs: 3
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - max_seq_length

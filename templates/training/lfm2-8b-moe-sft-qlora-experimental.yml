@@ -1,0 +1,37 @@
+id: lfm2-8b-moe-sft-qlora-experimental
+version: 1
+label: "LFM2 8B-A1B (MoE) · Instruction tuning · QLoRA · 1×24GB · experimental"
+description: "LFM2's 8B MoE (1.5B active). EXPERIMENTAL — hybrid architecture finetuning is novel."
+status: experimental
+
+applies_to_models: [lfm2-8b-moe]
+objective: sft
+runtime: axolotl
+selection_rationale: |
+  LFM2-8B-A1B is MoE on top of the LFM2 hybrid architecture — two layers of novelty
+  for finetuning tooling. Axolotl is the only runtime that gives us a fighting
+  chance; QLoRA brings VRAM down to ~12GB so a 24GB card is sufficient. Strict
+  experimental: smoke-test on 50-100 rows before committing real datasets.
+adapter: qlora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 6
+
+input_format: sft-chatml
+onstart_variant: axolotl-qlora
+
+hyperparameters:
+  learning_rate: 1e-4
+  num_epochs: 2
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 100
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

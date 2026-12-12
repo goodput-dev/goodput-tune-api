@@ -1,0 +1,37 @@
+id: mistral-nemo-12b-sft-qlora-cheap
+version: 1
+label: "Mistral Nemo 12B · Instruction tuning · QLoRA · 1×24GB · cheap"
+description: "Long-context 12B (128K) finetune on a single 24GB card via 4-bit base."
+status: stable
+
+applies_to_models: [mistral-nemo-12b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Mistral Nemo 12B has a 128K context window — interesting for long-document tasks.
+  fp16 LoRA needs ~24GB; QLoRA drops to ~16GB and gives headroom for longer
+  sequences. RTX 3090 is the budget pick. For seq>16K consider an upgrade to a 48GB card.
+adapter: qlora
+gpu_class: rtx-3090-24g
+expected_minutes_per_1k_rows: 9
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1.5e-4
+  num_epochs: 3
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - max_seq_length

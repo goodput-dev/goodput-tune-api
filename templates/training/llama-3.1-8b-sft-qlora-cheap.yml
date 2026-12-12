@@ -1,0 +1,38 @@
+id: llama-3.1-8b-sft-qlora-cheap
+version: 1
+label: "Llama 3.1 8B · Instruction tuning · QLoRA · 1×24GB · cheap"
+description: "Cheapest path to a Llama 8B finetune. 4-bit base + LoRA adapter on a 24GB card."
+status: stable
+
+applies_to_models: [llama-3.1-8b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  QLoRA 4-bit drops the 8B base from ~16GB → ~6GB, leaving easy room on a 24GB card
+  with conservative batch sizing. Picked rtx-3090 for the cost — at $0.17/h typical
+  this is the budget-tier 8B path. Sister template llama-3.1-8b-sft-lora-fast on the
+  4090 trades a bit more spend for shorter wall time.
+adapter: qlora
+gpu_class: rtx-3090-24g
+expected_minutes_per_1k_rows: 6
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 2e-4
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - max_seq_length

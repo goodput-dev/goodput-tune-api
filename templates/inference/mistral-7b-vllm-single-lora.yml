@@ -1,0 +1,26 @@
+id: mistral-7b-vllm-single-lora
+version: 1
+label: "Mistral 7B · vLLM · 1×24GB · single LoRA"
+description: "Single-tenant Mistral 7B v0.3 serving with one attached LoRA."
+status: stable
+
+applies_to_models: [mistral-7b-v0.3]
+runtime: vllm
+selection_rationale: |
+  Mistral 7B is the smallest of the mid-tier bases; even more headroom than Llama 8B
+  on the same 24GB card. vLLM's Mistral path is well-validated. Use this when your
+  finetune is on Mistral 7B regardless of size pressure.
+gpu_class: rtx-4090-24g
+
+engine_config:
+  max_model_len: 8192
+  kv_cache_dtype: auto
+  quantization: null
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 1
+  max_lora_rank: 32
+
+max_loras_per_pod: 1
+base_vram_budget_mb: 14000
+per_lora_vram_budget_mb: 0

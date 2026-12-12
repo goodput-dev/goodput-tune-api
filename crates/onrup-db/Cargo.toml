@@ -1,0 +1,27 @@
+[package]
+name        = "onrup-db"
+description = "SQLx migrations, RLS helpers, and seed loader."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[dependencies]
+onrup-core      = { path = "../onrup-core" }
+onrup-templates = { path = "../onrup-templates" }
+sqlx             = { workspace = true }
+tokio            = { workspace = true }
+anyhow           = { workspace = true }
+thiserror        = { workspace = true }
+time             = { workspace = true }
+uuid             = { workspace = true }
+serde            = { workspace = true }
+serde_json       = { workspace = true }
+tracing          = { workspace = true }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+
+[lints]
+workspace = true

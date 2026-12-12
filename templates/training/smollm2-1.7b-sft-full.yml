@@ -1,0 +1,35 @@
+id: smollm2-1.7b-sft-full
+version: 1
+label: "SmolLM2 1.7B · Full finetune · 1×24GB · research"
+description: "Full SFT (no LoRA) on SmolLM2 1.7B. For research workloads where adapter weights aren't enough."
+status: stable
+
+applies_to_models: [smollm2-1.7b]
+objective: sft
+runtime: axolotl
+selection_rationale: |
+  Full finetune at 1.7B fits on a 24GB card (~16GB peak with bf16 + Adam). Picked
+  axolotl over unsloth because unsloth specialises in LoRA paths and full SFT exercises
+  axolotl's flexibility better. Research audience: people who need to publish with
+  full-weight finetuning and have small datasets.
+adapter: full
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 6
+
+input_format: sft-chatml
+onstart_variant: axolotl-sft
+
+hyperparameters:
+  learning_rate: 5e-5
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  liger_kernel: true
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

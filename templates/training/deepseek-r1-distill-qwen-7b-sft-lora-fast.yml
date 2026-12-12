@@ -1,0 +1,37 @@
+id: deepseek-r1-distill-qwen-7b-sft-lora-fast
+version: 1
+label: "DeepSeek-R1-Distill-Qwen 7B · Instruction tuning · LoRA · 1×24GB · fast"
+description: "SFT on DeepSeek's R1-distilled Qwen 7B. Strong starting point for reasoning-heavy tasks."
+status: stable
+
+applies_to_models: [deepseek-r1-distill-qwen-7b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  R1-distilled Qwen-7B is Qwen2.5-7B base finetuned on 800k reasoning samples. Excellent
+  starting point for math/code/reasoning finetunes. Same unsloth path as the regular
+  Qwen3-8B template; the R1-distill is just a different base checkpoint.
+adapter: lora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 4
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 2e-4
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - max_seq_length

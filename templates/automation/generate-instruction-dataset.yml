@@ -1,0 +1,21 @@
+schema_version: onrup.automation/v1
+id: generate-instruction-dataset
+description: Generate schema-valid instruction examples from tenant-owned source material.
+kind: dataset_generation
+skill: dataset-generator
+backend:
+  provider: ollama_cloud
+  model: kimi-k2.5:cloud
+input:
+  source_prefix: tenants/example/datasets/source/
+  schema_path: templates/automation/schemas/dataset-generator.record.schema.json
+output:
+  artifact_prefix: tenants/example/automation/datasets/
+limits:
+  max_turns: 24
+  max_runtime_seconds: 1800
+  max_examples: 1000
+  max_cost_usd_micros: 5000000
+acceptance:
+  schema_valid_rate: 1.0
+  duplicate_rate_max: 0.02

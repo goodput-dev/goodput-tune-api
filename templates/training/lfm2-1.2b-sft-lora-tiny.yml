@@ -1,0 +1,38 @@
+id: lfm2-1.2b-sft-lora-tiny
+version: 1
+label: "LFM2 1.2B · Instruction tuning · LoRA · 1×12GB · tiny"
+description: "Liquid AI's on-device-friendly LFM2 1.2B. Excellent for agentic / RAG / extraction tasks."
+status: stable
+
+applies_to_models: [lfm2-1.2b]
+objective: sft
+runtime: axolotl
+selection_rationale: |
+  LFM2 has a hybrid gated-conv + GQA architecture; unsloth's hybrid-arch coverage
+  is unverified at v0.1, so we route via axolotl which is more permissive on
+  custom architectures. 1.2B fits trivially on a 12GB card. LFM2 is positioned for
+  agentic tasks and on-device deployment per Liquid AI's positioning.
+adapter: lora
+gpu_class: rtx-3080-12g
+expected_minutes_per_1k_rows: 1.5
+
+input_format: sft-chatml
+onstart_variant: axolotl-sft
+
+hyperparameters:
+  learning_rate: 3e-4
+  num_epochs: 3
+  per_device_batch_size: 8
+  gradient_accumulation_steps: 2
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  liger_kernel: false
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

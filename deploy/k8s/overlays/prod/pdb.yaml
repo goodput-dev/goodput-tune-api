@@ -1,0 +1,27 @@
+# Keep at least one API replica through voluntary disruptions (node drains,
+# cluster upgrades). Paired with the two-replica patch — a PDB over a single
+# replica blocks drains entirely rather than protecting anything.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: onrup-api
+  labels:
+    app.kubernetes.io/name: onrup-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-api
+---
+# The console is stateless and cheap; keep one serving through a drain.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: onrup-console
+  labels:
+    app.kubernetes.io/name: onrup-console
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-console

@@ -1,0 +1,37 @@
+id: qwen3-4b-sft-lora-fast
+version: 1
+label: "Qwen3 4B · Instruction tuning · LoRA · 1×24GB · fast"
+description: "Solid mid-small SFT. Qwen3-4B benchmarks like older 7B models — strong starting point."
+status: stable
+
+applies_to_models: [qwen3-4b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Qwen3-4B is a great fit for the 24GB / unsloth / single-GPU sweet spot. Picked
+  rtx-4090 over rtx-3090 because batch=4×accum=4 saturates the 4090's compute
+  cleanly, halving wall time per epoch on typical instruction datasets.
+adapter: lora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 2.5
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 2e-4
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - max_seq_length

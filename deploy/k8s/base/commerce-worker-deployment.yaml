@@ -1,0 +1,118 @@
+# Stripe meter-event delivery and webhook projection.
+#
+# Separate from the API on purpose: the API's webhook handler only verifies,
+# deduplicates, and persists, because Stripe treats a slow response as a
+# failure and retries. The projection work happens here, where taking a second
+# is harmless.
+#
+# Exactly one replica. The claim queries use FOR UPDATE SKIP LOCKED so more
+# would be safe, but there is nothing to parallelise at this volume and a
+# single writer keeps the delivery ordering easy to reason about.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onrup-commerce-worker
+  labels:
+    app.kubernetes.io/name: onrup-commerce-worker
+    app.kubernetes.io/part-of: onrup
+spec:
+  replicas: 1
+  strategy:
+    # Recreate, not RollingUpdate: two workers briefly overlapping would both
+    # be claiming from the outbox during every deploy for no benefit.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-commerce-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: onrup-commerce-worker
+        app.kubernetes.io/part-of: onrup
+    spec:
+      serviceAccountName: onrup-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/goodput-dev/onrup:replace-with-digest
+          args: ["commerce-worker"]
+          env:
+            - name: ONRUP_ENV
+              value: production
+            - name: RUST_LOG
+              value: info,sqlx=warn
+            - name: ONRUP_COMMERCE_WORKER_INTERVAL
+              value: "30"
+            # Workers connect as the schema owner, which bypasses RLS. That is
+            # intentional: the outbox spans tenants and has no single tenant
+            # context to run under.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: migrator-database-url
+            - name: STRIPE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: stripe-secret-key
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: stripe-webhook-secret
+            - name: S3_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-endpoint
+            - name: S3_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-region
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-access-key
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-secret-key
+            # Addressing style is a property of *which provider* the endpoint
+            # points at, so it travels with the endpoint in the secret rather
+            # than being hardcoded here. Hetzner requires path-style ("true");
+            # Backblaze B2 and AWS require virtual-hosted ("false"). Hardcoding
+            # it guarantees it eventually disagrees with S3_ENDPOINT.
+            # Verify with `onrup storage-probe` before pointing at a new store.
+            - name: S3_FORCE_PATH_STYLE
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-force-path-style
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+      terminationGracePeriodSeconds: 30

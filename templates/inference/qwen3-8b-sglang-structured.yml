@@ -1,0 +1,29 @@
+id: qwen3-8b-sglang-structured
+version: 1
+label: "Qwen3 8B · SGLang · 1×24GB · structured-output specialist"
+description: "Qwen3 8B serving with SGLang. For workloads with heavy structured output (JSON, regex) or repeated-prefix calls."
+status: stable
+
+applies_to_models: [qwen3-8b]
+runtime: sglang
+selection_rationale: |
+  SGLang's structured-generation features (constrained JSON, regex-bounded decoding)
+  outperform vLLM on workloads where the model output must follow a strict schema —
+  function-calling, JSON extraction, agent tool calls. RadixAttention also helps
+  agent-style workloads with shared prefixes. Pick this when your inference traffic
+  is structured. Default for open-ended chat remains vLLM.
+gpu_class: rtx-4090-24g
+
+engine_config:
+  max_model_len: 8192
+  context_length: 8192
+  enable_constrained_decoding: true
+  enable_radix_attention: true
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 1
+  max_lora_rank: 32
+
+max_loras_per_pod: 1
+base_vram_budget_mb: 16000
+per_lora_vram_budget_mb: 0

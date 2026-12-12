@@ -1,0 +1,37 @@
+id: deepseek-r1-distill-llama-8b-sft-lora-fast
+version: 1
+label: "DeepSeek-R1-Distill-Llama 8B · Instruction tuning · LoRA · 1×24GB · fast"
+description: "SFT on DeepSeek's R1-distilled Llama 8B. Reasoning-pre-tuned Llama 3.1 base."
+status: stable
+
+applies_to_models: [deepseek-r1-distill-llama-8b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  R1-distilled Llama-8B is Llama-3.1-8B base finetuned on R1's chain-of-thought outputs.
+  Popular base for further reasoning-specialised finetunes. Same unsloth path as the
+  regular Llama-3.1-8B template; different base checkpoint, same tooling.
+adapter: lora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 4
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 2e-4
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - max_seq_length

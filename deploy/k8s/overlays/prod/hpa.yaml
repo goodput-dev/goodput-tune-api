@@ -1,0 +1,53 @@
+# Autoscaling for the API only.
+#
+# The commerce worker is deliberately excluded: it is a single-replica
+# Recreate deployment draining a queue, and scaling it on CPU would add
+# contention on the outbox without shortening the queue. It also gets no PDB —
+# one replica plus `minAvailable: 1` would block every node drain.
+#
+# Once the HPA exists it owns `spec.replicas`; the two-replica patch only sets
+# the value the deployment starts at.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: onrup-api
+  labels:
+    app.kubernetes.io/name: onrup-api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: onrup-api
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          # Utilization is measured against the CPU *request* (100m), which is
+          # deliberately low. Leave headroom for a burst between scaling passes.
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      # React quickly to load.
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      # Retreat slowly. Aggressive scale-down after a traffic dip drops
+      # capacity right before the next one and thrashes the rollout.
+      stabilizationWindowSeconds: 600
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120

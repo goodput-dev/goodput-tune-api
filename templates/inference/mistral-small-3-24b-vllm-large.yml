@@ -1,0 +1,27 @@
+id: mistral-small-3-24b-vllm-large
+version: 1
+label: "Mistral Small 3 24B · vLLM · 1×80GB · up to 4 LoRAs"
+description: "24B base with up to 4 attached LoRA deployments per tenant. Large-tier serving."
+status: stable
+
+applies_to_models: [mistral-small-3-24b]
+runtime: vllm
+selection_rationale: |
+  Mistral Small 3 24B fp16 + KV cache reserve = ~64GB. A100-80g gives ~16GB free for
+  adapters and request batching: 4 LoRAs × 1.2GB = 4.8GB. KV cache becomes the binder
+  before adapter count. Strong production-tier choice when the underlying base needs
+  the extra parameters.
+gpu_class: a100-80g
+
+engine_config:
+  max_model_len: 16384
+  kv_cache_dtype: auto
+  quantization: null
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 4
+  max_lora_rank: 32
+
+max_loras_per_pod: 4
+base_vram_budget_mb: 64000
+per_lora_vram_budget_mb: 1200

@@ -1,0 +1,84 @@
+# Per-GPU-class markup. Loaded into the pricing table.
+# See docs/billing.md, docs/cost-tracking.md.
+#
+# Tenant pays:
+#   tenant_dph_cents = (offer.dph_cents + markup_cents_per_hour) * global_multiplier
+#
+# global_multiplier defaults to 1.0; tweak via system_config for emergencies.
+#
+# Markup defaults: training +30%, serving +50% of typical_dph_cents.
+
+global_multiplier: 1.0
+
+min_billable_seconds: 60         # sub-minute training rounds up
+
+pricing:
+  # ---------- low-tier ----------
+  - gpu_class: rtx-3080-12g
+    region: "*"
+    base_markup_cents_per_hour: 2     # +30% of typical 7¢/h
+    serving_markup_cents_per_hour: 4  # +50%
+
+  - gpu_class: rtx-4000-ada-20g
+    region: "*"
+    base_markup_cents_per_hour: 2
+    serving_markup_cents_per_hour: 4
+
+  # ---------- 24 GB tier ----------
+  - gpu_class: l4-24g
+    region: "*"
+    base_markup_cents_per_hour: 4     # +30% of 13
+    serving_markup_cents_per_hour: 7  # +50%
+
+  - gpu_class: rtx-3090-24g
+    region: "*"
+    base_markup_cents_per_hour: 5     # +30% of 17
+    serving_markup_cents_per_hour: 9
+
+  - gpu_class: rtx-4090-24g
+    region: "*"
+    base_markup_cents_per_hour: 9     # +30% of 29
+    serving_markup_cents_per_hour: 14 # +50%
+
+  # ---------- 40-48 GB tier ----------
+  - gpu_class: a40-48g
+    region: "*"
+    base_markup_cents_per_hour: 10    # +30% of 32
+    serving_markup_cents_per_hour: 16
+
+  - gpu_class: rtx-6000-ada-48g
+    region: "*"
+    base_markup_cents_per_hour: 14    # +30% of 47
+    serving_markup_cents_per_hour: 24
+
+  - gpu_class: l40s-48g
+    region: "*"
+    base_markup_cents_per_hour: 18    # +30% of 60
+    serving_markup_cents_per_hour: 30
+
+  - gpu_class: a6000-48g
+    region: "*"
+    base_markup_cents_per_hour: 15    # +30% of 50
+    serving_markup_cents_per_hour: 25
+
+  - gpu_class: a100-40g
+    region: "*"
+    base_markup_cents_per_hour: 27    # +30% of 90
+    serving_markup_cents_per_hour: 45
+
+  # ---------- 80 GB tier ----------
+  - gpu_class: a100-80g
+    region: "*"
+    base_markup_cents_per_hour: 39    # +30% of 129
+    serving_markup_cents_per_hour: 65
+
+  - gpu_class: h100-80g
+    region: "*"
+    base_markup_cents_per_hour: 60    # +30% of 199
+    serving_markup_cents_per_hour: 100
+
+  # ---------- frontier ----------
+  - gpu_class: h200-141g
+    region: "*"
+    base_markup_cents_per_hour: 105   # +30% of 350
+    serving_markup_cents_per_hour: 175

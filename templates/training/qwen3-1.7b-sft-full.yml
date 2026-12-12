@@ -1,0 +1,34 @@
+id: qwen3-1.7b-sft-full
+version: 1
+label: "Qwen3 1.7B · Full finetune · 1×24GB · research"
+description: "Full SFT on Qwen3 1.7B. Adapter-free finetuning for research contexts."
+status: stable
+
+applies_to_models: [qwen3-1.7b]
+objective: sft
+runtime: axolotl
+selection_rationale: |
+  Full finetune of Qwen3-1.7B fits on a 24GB card with bf16 + Adam (~18GB peak).
+  Axolotl's full-SFT path is the canonical reference; unsloth doesn't expose full
+  finetuning with the same ergonomics. Liger Kernel cuts activation memory by ~30%.
+adapter: full
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 6
+
+input_format: sft-chatml
+onstart_variant: axolotl-sft
+
+hyperparameters:
+  learning_rate: 5e-5
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  liger_kernel: true
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

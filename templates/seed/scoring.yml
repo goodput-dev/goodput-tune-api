@@ -1,0 +1,52 @@
+# Offer-scoring policy. Loaded into the singleton scoring_config row.
+# See docs/gpu-availability.md.
+#
+# Two stages of scoring per match request:
+#   1. Hard floors (training_floors / serving_floors) — any axis below floor → reject.
+#   2. Weighted score (weights) — survivors ranked.
+
+# Hard floors for training matches (Run-FSM provisioning).
+training_floors:
+  reliability: 0.98              # the single biggest dud-avoidance lever
+  dlperf: 0.0                    # use class-specific dlperf_floor from gpu_classes.yml
+  inet_down_mbps: 500            # 25 GB base-model pull at 500 Mbps ~7 min
+  inet_up_mbps: 100              # checkpoint upload throughput
+  pcie_bw_gbps: 12               # below this, multi-GPU stalls
+  cuda_vers: "12.4"              # required for FlashAttention 2 + recent kernels
+  disk_space_gb: 80              # base + dataset + checkpoints
+  rented: false                  # obviously
+
+# Hard floors for serving matches (Pod warming). Tighter than training.
+serving_floors:
+  reliability: 0.99              # serving downtime is user-visible
+  dlperf: 0.0                    # use class-specific dlperf_floor
+  inet_down_mbps: 1000           # faster cold starts
+  inet_up_mbps: 100
+  pcie_bw_gbps: 16               # serving latency lives on PCIe
+  cuda_vers: "12.4"
+  disk_space_gb: 80
+  rented: false
+  interruptible: false           # never interruptible for serving
+
+# Weights combined into the final score. All survivors of hard floors compete.
+# Weights sum to ~1 across positive axes; negative weights are penalties.
+weights:
+  reliability: 0.20
+  dlperf: 0.25
+  inet_down: 0.15
+  inet_up: 0.05
+  pcie_bw: 0.15
+  dph: -0.30                     # cheaper is better; this is the price preference
+  recent_failure_penalty: -0.20  # soft blacklist before hard blacklist
+
+# Soft-blacklist parameters.
+recent_failure_window_hours: 24
+hard_blacklist_after_failures: 3
+
+# Top-K offers the matcher pulls per request. Tries them in order; failures
+# add to the blacklist.
+top_k: 5
+
+# Retry budgets (also see docs/reliability.md).
+matching_retry_budget: 5
+provisioning_retry_budget: 3

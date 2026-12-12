@@ -1,0 +1,37 @@
+id: llama-3.1-8b-grpo-reasoning
+version: 1
+label: "Llama 3.1 8B · Reasoning RL (GRPO) · LoRA · 1×24GB · unsloth-accelerated"
+description: "GRPO reasoning training on Llama 3.1 8B with unsloth's accelerated path."
+status: stable
+
+applies_to_models: [llama-3.1-8b]
+objective: grpo
+runtime: trl
+selection_rationale: |
+  Same rationale as the Qwen3 8B GRPO sibling: unsloth's 80%-VRAM-reduction GRPO
+  path makes 8B reasoning RL viable on a 24GB card. Llama 3.1 8B is the most-validated
+  base for RL-trained reasoning derivatives in the open community.
+adapter: lora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 30
+
+input_format: grpo-prompts
+onstart_variant: trl-preference
+
+hyperparameters:
+  learning_rate: 5e-6
+  num_epochs: 1
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  max_seq_length: 4096
+  num_generations: 8
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 50
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - num_generations
+  - gradient_accumulation_steps

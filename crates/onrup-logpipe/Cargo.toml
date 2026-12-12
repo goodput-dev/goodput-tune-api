@@ -1,0 +1,43 @@
+[package]
+name        = "onrup-logpipe"
+description = "Msgpack hot shards on object storage + Parquet rollup for log/event data."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[dependencies]
+onrup-core    = { path = "../onrup-core" }
+onrup-storage = { path = "../onrup-storage" }
+
+aws-sdk-s3     = { workspace = true }
+tokio          = { workspace = true }
+async-trait    = { workspace = true }
+anyhow         = { workspace = true }
+thiserror      = { workspace = true }
+tracing        = { workspace = true }
+futures        = { workspace = true }
+
+# Schemas + serialization
+serde          = { workspace = true }
+serde_json     = { workspace = true }
+rmp-serde      = { workspace = true }
+zstd           = { workspace = true }
+
+# Arrow / Parquet for the rollup output.
+arrow          = { workspace = true }
+parquet        = { workspace = true }
+
+# IDs + time
+uuid           = { workspace = true }
+time           = { workspace = true }
+
+[dev-dependencies]
+tokio          = { workspace = true }
+onrup-query   = { path = "../onrup-query" }
+arrow          = { workspace = true }
+uuid           = { workspace = true }
+
+[lints]
+workspace = true

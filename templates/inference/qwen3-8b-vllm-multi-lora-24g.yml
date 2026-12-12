@@ -1,0 +1,28 @@
+id: qwen3-8b-vllm-multi-lora-24g
+version: 1
+label: "Qwen3 8B · vLLM · 1×24GB · up to 8 LoRAs"
+description: "Multi-LoRA serving on a 24GB card. Up to 8 of the same tenant's LoRA deployments share one Qwen3-8B base."
+status: stable
+
+applies_to_models: [qwen3-8b]
+runtime: vllm
+selection_rationale: |
+  vLLM's multi-LoRA path can host many adapters on one base model. On a 24GB 4090
+  with 14GB reserved for the base + KV cache, ~10GB remains for adapters: 8 LoRAs
+  at r=16 (~600MB each typical) fit comfortably with headroom. This is the
+  intra-tenant cost-share template — the per-tenant pod ([serving.md]) hosts up to
+  8 of the SAME tenant's LoRA deployments.
+gpu_class: rtx-4090-24g
+
+engine_config:
+  max_model_len: 8192
+  kv_cache_dtype: auto
+  quantization: null
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 8
+  max_lora_rank: 32
+
+max_loras_per_pod: 8
+base_vram_budget_mb: 14000
+per_lora_vram_budget_mb: 600

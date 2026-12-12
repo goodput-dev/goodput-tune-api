@@ -1,0 +1,127 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version      = "0.1.0-dev"
+edition      = "2021"
+license      = "Apache-2.0"
+# Driven by the dependency tree: the aws-smithy/aws-sdk crates in Cargo.lock
+# declare rust-version 1.91.1, so nothing below that can build the workspace.
+rust-version = "1.91.1"
+publish      = false
+
+[workspace.dependencies]
+# Async runtime + ecosystem
+tokio              = { version = "1", features = ["full"] }
+tokio-util         = "0.7"
+futures            = "0.3"
+async-trait        = "0.1"
+regex              = "1"
+
+# HTTP / API
+axum               = { version = "0.7", features = ["macros"] }
+tower              = "0.5"
+tower-http         = { version = "0.5", features = ["trace", "cors"] }
+reqwest            = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+
+# DB
+sqlx               = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "uuid", "time", "json", "macros", "migrate"] }
+
+# Object storage
+aws-sdk-s3         = "1"
+aws-config         = "1"
+aws-credential-types = "1"
+
+# Serde + formats
+serde              = { version = "1", features = ["derive"] }
+serde_yaml         = "0.9"
+serde_json         = "1"
+
+# Parquet (used by agent, gateway, poller)
+arrow              = "53"
+parquet            = "53"
+
+# Log pipeline: msgpack hot shards + zstd compression, rolled up to Parquet.
+rmp-serde          = "1.3"
+zstd               = "0.13"
+
+# Query layer: DataFusion reads rolled-up Parquet directly from object storage.
+datafusion         = "43"
+object_store       = { version = "0.11", features = ["aws"] }
+
+# Identity + time
+uuid               = { version = "1", features = ["v7", "serde"] }
+time               = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+
+# Errors
+thiserror          = "1"
+anyhow             = "1"
+
+# Logging
+tracing            = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# CLI
+clap               = { version = "4", features = ["derive", "env"] }
+
+# Templating
+tera               = "1"
+
+# Cryptography (auth)
+ed25519-dalek      = { version = "2", features = ["pkcs8", "pem", "rand_core"] }
+rand               = "0.8"
+base64             = "0.22"
+
+# Email (magic-link, console driver in local-dev)
+lettre             = { version = "0.11", default-features = false, features = ["smtp-transport", "rustls-tls", "builder"] }
+
+# Test utilities
+pretty_assertions  = "1"
+
+[workspace.lints.rust]
+unsafe_code     = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all       = { level = "deny",  priority = -2 }
+pedantic  = { level = "warn",  priority = -1 }
+todo          = "warn"
+unimplemented = "warn"
+# Tests panic/unwrap routinely; production-code uses are a review concern.
+panic         = "allow"
+unwrap_used   = "allow"
+expect_used   = "allow"
+# Validation routines naturally span > 100 lines.
+too_many_lines = "allow"
+# v0.1 ships many subcommand stubs that don't yet await. Real ones will.
+unused_async  = "allow"
+# Pedantic lints we're OK to allow project-wide.
+module_name_repetitions = "allow"
+missing_errors_doc      = "allow"
+missing_panics_doc      = "allow"
+must_use_candidate      = "allow"
+# FSM transition tables are clearer one-arm-per-pair. Don't suggest merges.
+match_same_arms         = "allow"
+# Doc-comment markdown for acronyms (UUIDv7, ChatML, RFC3339, MinIO, …)
+# adds noise without value. Enforce via reviewer judgement instead.
+doc_markdown            = "allow"
+# Many dependency types aren't Send (PgPool, aws clients). Noisy.
+future_not_send         = "allow"
+# Numeric scoring code casts u32↔f32 routinely; pedantic warnings noisy.
+cast_possible_truncation = "allow"
+cast_sign_loss           = "allow"
+cast_precision_loss      = "allow"
+# Inline structs inside fns are fine for one-off serde shapes.
+items_after_statements   = "allow"
+
+[profile.release]
+lto              = "thin"
+codegen-units    = 1
+strip            = "symbols"
+panic            = "abort"
+
+[profile.dev]
+# Faster local builds, still acceptable for stepping through.
+opt-level = 0
+debug     = "limited"

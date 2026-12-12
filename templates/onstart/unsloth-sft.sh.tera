@@ -1,0 +1,131 @@
+#!/bin/bash
+# Onstart variant: unsloth SFT (LoRA + QLoRA).
+#
+# Rendered by the train-orchestrator with template hyperparameters and Run env.
+# Variables in {{ ... }} come from the orchestrator; bash-level $VARS are
+# instance env. See specs.md for the operational pattern this is built on.
+
+set -e
+exec > >(tee -a /workspace/run.log) 2>&1
+
+# ---- Required env (orchestrator-injected) ----
+: "${RUN_ID:?RUN_ID is required}"
+: "${S3_ENDPOINT:?}"
+: "${S3_KEY:?}"
+: "${S3_SECRET:?}"
+: "${VAST_API_KEY:?}"
+: "${HF_TOKEN:?}"
+: "${MAX_LIFETIME_SECONDS:=86400}"
+: "${HEARTBEAT_URL:?}"
+
+# ---- TTL backstop (reliability.md, layer 3) ----
+echo "vastai destroy ${CONTAINER_ID} --api-key ${VAST_API_KEY}" | \
+  at now + $((MAX_LIFETIME_SECONDS / 60)) minutes
+
+# ---- Tooling ----
+export RCLONE_CONFIG_S3_TYPE=s3
+export RCLONE_CONFIG_S3_PROVIDER=Other
+export RCLONE_CONFIG_S3_ENDPOINT=$S3_ENDPOINT
+export RCLONE_CONFIG_S3_ACCESS_KEY_ID=$S3_KEY
+export RCLONE_CONFIG_S3_SECRET_ACCESS_KEY=$S3_SECRET
+
+cd /workspace
+curl -fsSL https://rclone.org/install.sh | bash
+pip install -q --upgrade pip
+pip install -q "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git" \
+  trl peft accelerate bitsandbytes datasets transformers liger-kernel
+
+# ---- Pull onrup-agent (heartbeat + log/metric streamer + self-destruct) ----
+rclone copy s3:onrup-admin/agent/latest/ ./agent --transfers=2
+chmod +x ./agent/onrup-agent
+./agent/onrup-agent --run-id "$RUN_ID" --heartbeat-url "$HEARTBEAT_URL" \
+  --s3-endpoint "$S3_ENDPOINT" --tenant-bucket "{{ tenant_bucket }}" \
+  --instance-id "$CONTAINER_ID" --vast-api-key "$VAST_API_KEY" \
+  --max-lifetime-seconds "$MAX_LIFETIME_SECONDS" \
+  --mode training &
+AGENT_PID=$!
+
+# ---- Pull dataset, optional checkpoint resume ----
+rclone copy "s3:{{ tenant_bucket }}/datasets/{{ dataset_id }}/validated/{{ input_format }}/" \
+  ./data --transfers=16
+rclone copy "s3:{{ tenant_bucket }}/runs/${RUN_ID}/checkpoints/" ./out --transfers=8 || true
+
+# ---- Materialise the unsloth training script ----
+cat > train.py <<'PYEOF'
+import os, json
+from unsloth import FastLanguageModel
+from trl import SFTTrainer, SFTConfig
+from datasets import load_dataset
+
+run_id = os.environ["RUN_ID"]
+out_dir = "./out"
+os.makedirs(out_dir, exist_ok=True)
+
+# Hyperparameters (rendered from template)
+LR = {{ hyperparameters.learning_rate }}
+EPOCHS = {{ hyperparameters.num_epochs }}
+BATCH = {{ hyperparameters.per_device_batch_size }}
+GRAD_ACCUM = {{ hyperparameters.gradient_accumulation_steps }}
+SEQ = {{ hyperparameters.max_seq_length }}
+LORA_R = {{ hyperparameters.lora_r }}
+LORA_ALPHA = {{ hyperparameters.lora_alpha }}
+LORA_TARGET = {{ hyperparameters.lora_target_modules | json_encode }}
+LOAD_IN_4BIT = {{ adapter == "qlora" | string | lower }}
+
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name="{{ hf_id }}",
+    max_seq_length=SEQ,
+    dtype=None,                        # let unsloth pick
+    load_in_4bit=LOAD_IN_4BIT,
+    token=os.environ.get("HF_TOKEN"),
+)
+
+model = FastLanguageModel.get_peft_model(
+    model,
+    r=LORA_R,
+    target_modules=LORA_TARGET,
+    lora_alpha=LORA_ALPHA,
+    lora_dropout=0,
+    bias="none",
+    use_gradient_checkpointing="unsloth",
+    random_state=42,
+)
+
+ds = load_dataset("json", data_files="./data/*.jsonl", split="train")
+
+trainer = SFTTrainer(
+    model=model,
+    tokenizer=tokenizer,
+    train_dataset=ds,
+    dataset_text_field="text",
+    max_seq_length=SEQ,
+    args=SFTConfig(
+        output_dir=out_dir,
+        per_device_train_batch_size=BATCH,
+        gradient_accumulation_steps=GRAD_ACCUM,
+        learning_rate=LR,
+        num_train_epochs=EPOCHS,
+        warmup_ratio=0.03,
+        logging_steps=10,
+        save_strategy="steps",
+        save_steps={{ hyperparameters.save_steps | default(value=200) }},
+        save_total_limit=5,
+        bf16=True,
+        report_to="none",
+    ),
+)
+
+stats = trainer.train()
+trainer.save_model(out_dir + "/final")
+with open(out_dir + "/training_summary.json", "w") as f:
+    json.dump({"stats": str(stats), "run_id": run_id}, f)
+PYEOF
+
+# ---- Run training. Agent streams logs/metrics in parallel. ----
+HF_TOKEN=$HF_TOKEN python train.py
+
+# ---- Final flush + self-destruct (agent owns this) ----
+kill $AGENT_PID || true
+./agent/onrup-agent --finalize --run-id "$RUN_ID" \
+  --tenant-bucket "{{ tenant_bucket }}" --instance-id "$CONTAINER_ID" \
+  --vast-api-key "$VAST_API_KEY"

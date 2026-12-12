@@ -1,0 +1,36 @@
+id: mistral-small-3-24b-sft-qlora-mid
+version: 1
+label: "Mistral Small 3 24B · Instruction tuning · QLoRA · 1×48GB · mid"
+description: "Mistral's 24B 'best in class' on a single 48GB card via 4-bit base. Strong general baseline."
+status: stable
+
+applies_to_models: [mistral-small-3-24b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Mistral Small 3 24B fp16 LoRA needs 48GB+; QLoRA drops to ~36GB and fits on
+  rtx-6000-ada with comfortable headroom. Picked Ada over A100-40g because Ada's
+  newer kernels and higher dlperf give better throughput at lower price.
+adapter: qlora
+gpu_class: rtx-6000-ada-48g
+expected_minutes_per_1k_rows: 14
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1e-4
+  num_epochs: 3
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

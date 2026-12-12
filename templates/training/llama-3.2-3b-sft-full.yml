@@ -1,0 +1,34 @@
+id: llama-3.2-3b-sft-full
+version: 1
+label: "Llama 3.2 3B · Full finetune · 1×48GB · research"
+description: "Full SFT on Llama 3.2 3B. Step up from 1.7B; needs 48GB for clean optimiser state."
+status: stable
+
+applies_to_models: [llama-3.2-3b]
+objective: sft
+runtime: axolotl
+selection_rationale: |
+  Full finetune of a 3B model needs ~30GB peak with bf16 + Adam optimiser state.
+  48GB cards (A40) give comfortable headroom. RTX 4090 might fit with aggressive
+  gradient checkpointing but reliability suffers; A40 is the safer pick.
+adapter: full
+gpu_class: a40-48g
+expected_minutes_per_1k_rows: 12
+
+input_format: sft-chatml
+onstart_variant: axolotl-sft
+
+hyperparameters:
+  learning_rate: 5e-5
+  num_epochs: 3
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  max_seq_length: 4096
+  liger_kernel: true
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

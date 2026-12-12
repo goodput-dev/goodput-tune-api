@@ -1,0 +1,37 @@
+id: mistral-7b-dpo-lora
+version: 1
+label: "Mistral 7B · Preference tuning (DPO) · LoRA · 1×48GB"
+description: "DPO on Mistral 7B v0.3. Cleanest preference-tuning baseline at this size."
+status: stable
+
+applies_to_models: [mistral-7b-v0.3]
+objective: dpo
+runtime: trl
+selection_rationale: |
+  Mistral 7B's permissive license and clean pre-training make it a frequent DPO base.
+  Same TRL+LoRA setup as Llama 3.1 8B; a40-48g for comfortable policy+reference fit.
+adapter: lora
+gpu_class: a40-48g
+expected_minutes_per_1k_rows: 12
+
+input_format: dpo-pairs
+onstart_variant: trl-preference
+
+hyperparameters:
+  learning_rate: 5e-6
+  num_epochs: 1
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  beta: 0.1
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 100
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - beta

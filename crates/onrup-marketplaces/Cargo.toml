@@ -1,0 +1,23 @@
+[package]
+name        = "onrup-marketplaces"
+description = "Marketplace adapter trait + Vast.ai impl + MockMarketplace. Body lands in M3."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[dependencies]
+onrup-core = { path = "../onrup-core" }
+async-trait = "0.1"
+tokio       = { workspace = true }
+reqwest     = { workspace = true }
+serde       = { workspace = true }
+serde_json  = { workspace = true }
+anyhow      = { workspace = true }
+thiserror   = { workspace = true }
+time        = { workspace = true }
+tracing     = { workspace = true }
+
+[lints]
+workspace = true

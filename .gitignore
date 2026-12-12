@@ -1,0 +1,30 @@
+# Build output
+/target/
+**/*.rs.bk
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Local-dev data
+/data/
+/pgdata/
+/miniodata/
+
+# sqlx offline
+.sqlx/
+
+# Misc
+*.log
+
+# Local Claude Code state
+.claude/scheduled_tasks.lock
+.claude/settings.local.json

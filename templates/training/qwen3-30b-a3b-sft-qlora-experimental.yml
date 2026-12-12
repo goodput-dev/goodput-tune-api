@@ -1,0 +1,37 @@
+id: qwen3-30b-a3b-sft-qlora-experimental
+version: 1
+label: "Qwen3 30B-A3B (MoE) · Instruction tuning · QLoRA · 1×48GB · experimental"
+description: "MoE finetune: 30B total / 3B active. Single 48GB GPU. EXPERIMENTAL."
+status: experimental
+
+applies_to_models: [qwen3-30b-a3b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Qwen3-30B-A3B is MoE with 3B active per token; despite the parameter count its
+  compute footprint per step is small. QLoRA fits in ~36GB; 48GB Ada gives headroom.
+  Experimental at v0.1 because MoE LoRA paths are still maturing — failure modes
+  include gating-router instability under heavy LoRA. Use with small smoke datasets first.
+adapter: qlora
+gpu_class: rtx-6000-ada-48g
+expected_minutes_per_1k_rows: 22
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1e-4
+  num_epochs: 2
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 100
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

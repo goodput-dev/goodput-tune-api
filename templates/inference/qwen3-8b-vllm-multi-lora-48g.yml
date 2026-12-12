@@ -1,0 +1,27 @@
+id: qwen3-8b-vllm-multi-lora-48g
+version: 1
+label: "Qwen3 8B · vLLM · 1×48GB · up to 16 LoRAs"
+description: "Multi-LoRA serving on a 48GB card. Up to 16 of the same tenant's LoRA deployments share one base."
+status: stable
+
+applies_to_models: [qwen3-8b]
+runtime: vllm
+selection_rationale: |
+  Bigger sibling of the 24GB multi-LoRA template. L40S 48GB gives much more KV cache
+  capacity (longer batches, more concurrent requests) plus room for 16 attached
+  adapters. Picked L40S over A6000 because newer Ada generation has better serving
+  perf and fp8 capability for future enablement.
+gpu_class: l40s-48g
+
+engine_config:
+  max_model_len: 16384
+  kv_cache_dtype: auto
+  quantization: null
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 16
+  max_lora_rank: 32
+
+max_loras_per_pod: 16
+base_vram_budget_mb: 18000
+per_lora_vram_budget_mb: 600

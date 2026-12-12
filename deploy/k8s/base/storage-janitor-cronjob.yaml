@@ -1,0 +1,105 @@
+# Reclaim abandoned multipart uploads and report bucket capacity.
+#
+# Hetzner Object Storage caps each bucket at 50M objects and 100 TB, whichever
+# binds first. Two things make object count the real risk:
+#
+#   1. Abandoned browser uploads leave stored parts that ListObjects does not
+#      return. They are invisible to every other accounting path, yet billed and
+#      counted against the account. This job is the only thing that reclaims
+#      them — /v1/data-assets/uploads has a 24h session TTL, and without this
+#      CronJob that TTL is a comment rather than a mechanism.
+#   2. onrup's log shards are small and frequent. They are reclaimed by
+#      log-rollup and recompactor, so steady state is bounded — but the capacity
+#      report is what proves that stays true as new object classes are added.
+#
+# Daily is enough: the abort threshold is 48h, so nothing is missed, and the
+# capacity scan is a full LIST proportional to physical object count.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: onrup-storage-janitor
+  labels:
+    app.kubernetes.io/name: onrup-storage-janitor
+    app.kubernetes.io/part-of: onrup
+spec:
+  schedule: "17 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 3600
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: onrup-storage-janitor
+            app.kubernetes.io/part-of: onrup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: janitor
+              image: ghcr.io/goodput-dev/onrup:replace-with-digest
+              args: ["storage-janitor"]
+              env:
+                - name: ONRUP_ENV
+                  value: production
+                - name: RUST_LOG
+                  value: info
+                # Must exceed the 24h upload session TTL, or an upload a user is
+                # still working through gets aborted underneath them. The binary
+                # refuses to run below 24.
+                - name: ONRUP_MULTIPART_ABORT_AFTER_HOURS
+                  value: "48"
+                - name: S3_ENDPOINT
+                  valueFrom:
+                    secretKeyRef:
+                      name: onrup-api
+                      key: s3-endpoint
+                - name: S3_REGION
+                  valueFrom:
+                    secretKeyRef:
+                      name: onrup-api
+                      key: s3-region
+                - name: S3_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: onrup-api
+                      key: s3-access-key
+                - name: S3_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: onrup-api
+                      key: s3-secret-key
+                - name: S3_FORCE_PATH_STYLE
+                  valueFrom:
+                    secretKeyRef:
+                      name: onrup-api
+                      key: s3-force-path-style
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+                readOnlyRootFilesystem: true
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi

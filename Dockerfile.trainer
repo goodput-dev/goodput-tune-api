@@ -1,0 +1,47 @@
+# Pinned Unsloth trainer image for onrup smoke + production training.
+#
+# Lessons baked from Phase F iter-1 through iter-7 against Vast.ai live:
+#   - pytorch/pytorch:2.4.0-cuda12.4-cudnn9-devel — image is widely cached on
+#     Vast hosts, so layer pull is cheap.
+#   - PINNED versions across the unsloth/transformers/trl/accelerate/peft/bnb
+#     matrix to avoid the dep-resolution chaos that wedged every previous run.
+#   - Unsloth WILL be imported first in train.py (per Unsloth's monkey-patch
+#     requirement). The ENTRYPOINT here just runs train.py with -u so logs
+#     appear in stdout immediately, which Vast streams to its log endpoint.
+#
+# Build:
+#   docker buildx build --platform linux/amd64 \
+#       -t doom2quake/onrup-trainer-unsloth:0.1.0 \
+#       -t doom2quake/onrup-trainer-unsloth:latest \
+#       -f Dockerfile.trainer --push .
+
+# `-runtime` (not `-devel`) cuts the image in half. We don't need nvcc:
+# bitsandbytes + unsloth ship pre-compiled kernels for sm_70+ via pip wheels.
+FROM pytorch/pytorch:2.4.0-cuda12.4-cudnn9-runtime
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -qq \
+ && apt-get install -y -qq --no-install-recommends curl unzip git ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# AWS CLI v2 — B2 reads/writes happen inside the container.
+RUN curl -sS https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/aws.zip \
+ && (cd /tmp && unzip -q aws.zip && ./aws/install >/dev/null) \
+ && rm -rf /tmp/aws.zip /tmp/aws
+
+# Pinned dep matrix (verified mutually compatible Sept-Oct 2024 releases).
+RUN pip install --no-cache-dir \
+    "transformers==4.45.2" \
+    "trl==0.11.4" \
+    "accelerate==0.34.2" \
+    "peft==0.13.2" \
+    "datasets==3.0.1" \
+    "bitsandbytes==0.43.3" \
+    "unsloth==2024.10.7" \
+    "boto3==1.35.43"
+
+WORKDIR /workspace
+COPY scripts/train_unsloth.py /workspace/train.py
+
+ENV PYTHONUNBUFFERED=1
+ENTRYPOINT ["python3", "-u", "/workspace/train.py"]

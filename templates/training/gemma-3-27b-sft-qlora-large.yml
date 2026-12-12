@@ -1,0 +1,36 @@
+id: gemma-3-27b-sft-qlora-large
+version: 1
+label: "Gemma 3 27B · Instruction tuning · QLoRA · 1×80GB · large"
+description: "Gemma 3 27B finetune on an A100/H100. The largest single-GPU Google open-weight."
+status: stable
+
+applies_to_models: [gemma-3-27b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Gemma 3 27B QLoRA needs 36GB+; we target 80GB cards for headroom on the very large
+  attention layers Gemma 3 uses. A100-80g for the cost/perf, h100-80g for premium.
+  unsloth's Gemma 3 path is well-validated per their finetuning blog.
+adapter: qlora
+gpu_class: a100-80g
+expected_minutes_per_1k_rows: 16
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1e-4
+  num_epochs: 3
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

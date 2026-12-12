@@ -1,0 +1,37 @@
+id: gpt-oss-20b-sft-qlora-experimental
+version: 1
+label: "gpt-oss 20B (MoE) · Instruction tuning · QLoRA · 1×48GB · experimental"
+description: "OpenAI's open-weight 20B MoE (3.6B active). EXPERIMENTAL — first community finetuning iteration."
+status: experimental
+
+applies_to_models: [gpt-oss-20b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  gpt-oss-20b is MoE with 3.6B active per token, runs inference on a single 16GB card.
+  Finetuning needs more (active layers + adapter + Adam state ≈ 24GB+). QLoRA on 48GB
+  card gives headroom for the routing-aware backwards pass. unsloth has explicit
+  gpt-oss support per their model catalog. Experimental because community recipes
+  are still evolving for the OpenAI MoE path.
+adapter: qlora
+gpu_class: rtx-6000-ada-48g
+expected_minutes_per_1k_rows: 18
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1e-4
+  num_epochs: 2
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 100
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - gradient_accumulation_steps

@@ -1,0 +1,21 @@
+schema_version: onrup.automation/v1
+id: gate-finetune
+description: Compare candidate and baseline model snapshots before publication or deployment.
+kind: finetune_evaluation
+skill: finetune-evaluator
+backend:
+  provider: ollama_cloud
+  model: kimi-k2.5:cloud
+input:
+  source_prefix: tenants/example/evaluations/cases/
+  schema_path: templates/automation/schemas/finetune-evaluator.result.schema.json
+output:
+  artifact_prefix: tenants/example/automation/evaluations/
+limits:
+  max_turns: 32
+  max_runtime_seconds: 3600
+  max_examples: 500
+  max_cost_usd_micros: 10000000
+acceptance:
+  candidate_win_rate_min: 0.55
+  critical_regression_rate_max: 0.0

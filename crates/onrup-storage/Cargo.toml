@@ -1,0 +1,29 @@
+[package]
+name        = "onrup-storage"
+description = "Object-storage wrapper. Tenant- and admin-scoped clients; Parquet shard writer."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[dependencies]
+onrup-core          = { path = "../onrup-core" }
+aws-sdk-s3           = { workspace = true }
+aws-config           = { workspace = true }
+aws-credential-types = { workspace = true }
+tokio                = { workspace = true }
+serde_json        = { workspace = true }
+anyhow               = { workspace = true }
+thiserror            = { workspace = true }
+arrow                = { workspace = true }
+parquet              = { workspace = true }
+time                 = { workspace = true }
+uuid                 = { workspace = true }
+tracing              = { workspace = true }
+
+[features]
+test-minio = []
+
+[lints]
+workspace = true

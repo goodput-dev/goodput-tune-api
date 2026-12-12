@@ -1,0 +1,128 @@
+# Traefik IngressRoute + ACME TLS.
+#
+# `certResolver: letsencrypt` must match a resolver configured on the Traefik
+# install (static config), not here.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: onrup-api
+  labels:
+    app.kubernetes.io/name: onrup-api
+    app.kubernetes.io/part-of: onrup
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    # Stripe webhooks are matched first and separately. They are authenticated
+    # by request signature over the raw body, so they must not pass through the
+    # rate-limit middleware that fronts tenant traffic — a burst of legitimate
+    # Stripe retries getting 429'd would look to Stripe like a dead endpoint.
+    - kind: Rule
+      match: Host(`api.onrup.com`) && PathPrefix(`/webhooks/stripe`)
+      priority: 20
+      services:
+        - name: onrup-api
+          port: 80
+      middlewares:
+        - name: onrup-security-headers
+
+    # The agent-facing internal API is authenticated by per-instance JWT but is
+    # not tenant traffic; keep it off the tenant rate limiter.
+    - kind: Rule
+      match: Host(`api.onrup.com`) && PathPrefix(`/internal`)
+      priority: 20
+      services:
+        - name: onrup-api
+          port: 80
+      middlewares:
+        - name: onrup-security-headers
+
+    - kind: Rule
+      match: Host(`api.onrup.com`)
+      priority: 10
+      services:
+        - name: onrup-api
+          port: 80
+      middlewares:
+        - name: onrup-api-ratelimit
+        - name: onrup-security-headers
+  tls:
+    certResolver: letsencrypt
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: onrup-console
+  labels:
+    app.kubernetes.io/name: onrup-console
+    app.kubernetes.io/part-of: onrup
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`console.onrup.com`)
+      services:
+        - name: onrup-console
+          port: 80
+      middlewares:
+        - name: onrup-security-headers
+  tls:
+    certResolver: letsencrypt
+---
+# Redirect plaintext to TLS. Session tokens must never cross an unencrypted
+# origin — the API refuses to start with an http:// CORS origin for the same
+# reason.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: onrup-http-redirect
+  labels:
+    app.kubernetes.io/part-of: onrup
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`api.onrup.com`) || Host(`console.onrup.com`)
+      services:
+        - name: noop@internal
+          kind: TraefikService
+      middlewares:
+        - name: onrup-https-redirect
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: onrup-https-redirect
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: onrup-security-headers
+spec:
+  headers:
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+    stsPreload: true
+    contentTypeNosniff: true
+    frameDeny: true
+    referrerPolicy: strict-origin-when-cross-origin
+---
+# Coarse per-source protection in front of the API. This is not a substitute
+# for per-tenant rate and spend limits, which the API enforces itself against
+# the authenticated identity — an IP-based limit cannot tell one tenant's
+# traffic from another's behind a shared NAT.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: onrup-api-ratelimit
+spec:
+  rateLimit:
+    average: 50
+    burst: 100
+    period: 1s

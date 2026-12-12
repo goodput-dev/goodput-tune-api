@@ -1,0 +1,38 @@
+id: llama-3.1-8b-dpo-lora
+version: 1
+label: "Llama 3.1 8B · Preference tuning (DPO) · LoRA · 1×48GB"
+description: "DPO on Llama 3.1 8B. The reference DPO recipe for the most common 8B base."
+status: stable
+
+applies_to_models: [llama-3.1-8b]
+objective: dpo
+runtime: trl
+selection_rationale: |
+  Llama 3.1 8B + DPO is the most-published preference-tuning recipe in the open community.
+  TRL's DPO trainer is the canonical implementation; the 48GB target accommodates
+  policy + reference simultaneously. A40 at $0.32/h typical gives the right cost/perf.
+adapter: lora
+gpu_class: a40-48g
+expected_minutes_per_1k_rows: 12
+
+input_format: dpo-pairs
+onstart_variant: trl-preference
+
+hyperparameters:
+  learning_rate: 5e-6
+  num_epochs: 1
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  beta: 0.1
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 100
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - beta

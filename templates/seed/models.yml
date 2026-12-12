@@ -1,0 +1,687 @@
+# Model catalog. Loaded into the models Postgres table on first boot
+# and on `onrup templates reload`. Adding a model = a new entry here.
+#
+# Field meanings:
+#   id                       — stable identifier referenced by templates' applies_to_models
+#   family                   — for UI grouping
+#   hf_id                    — Hugging Face Hub repository id (used for base-model cache)
+#   params_b                 — total parameters in billions (display)
+#   active_params_b          — active params per token (MoE only); equal to params_b for dense
+#   architecture             — dense | moe | hybrid
+#   min_vram_gb              — fp16 LoRA training (rough; learning loop refines)
+#   min_vram_qlora_gb        — 4-bit QLoRA training
+#   min_vram_serve_gb        — fp16 serving
+#   supported_objectives     — sft | dpo | grpo
+#   supported_runtimes       — for advanced template authoring; tenants don't see this
+#   recommended_gpu_classes  — used for default sizing in templates
+#   tier                     — tiny | small | mid | mid-large | large | xl
+#   license                  — short tag; full license referenced in model card
+#   notes                    — operator hints
+
+models:
+  # ============================================================
+  # Family: SmolLM (HuggingFace)
+  # ============================================================
+  - id: smollm2-1.7b
+    family: smollm
+    hf_id: HuggingFaceTB/SmolLM2-1.7B
+    params_b: 1.7
+    architecture: dense
+    min_vram_gb: 6
+    min_vram_qlora_gb: 4
+    min_vram_serve_gb: 4
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-3080-12g, rtx-3090-24g, rtx-4090-24g]
+    tier: tiny
+    license: apache-2.0
+    notes: "On-device-friendly. Trained on 11 T tokens."
+
+  - id: smollm3-3b
+    family: smollm
+    hf_id: HuggingFaceTB/SmolLM3-3B
+    params_b: 3.0
+    architecture: dense
+    min_vram_gb: 10
+    min_vram_qlora_gb: 6
+    min_vram_serve_gb: 7
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: apache-2.0
+    notes: "Dual-mode reasoning + 6 languages."
+
+  # ============================================================
+  # Family: Qwen3 (Alibaba)
+  # ============================================================
+  - id: qwen3-0.6b
+    family: qwen3
+    hf_id: Qwen/Qwen3-0.6B
+    params_b: 0.6
+    architecture: dense
+    min_vram_gb: 4
+    min_vram_qlora_gb: 3
+    min_vram_serve_gb: 3
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3080-12g]
+    tier: tiny
+    license: apache-2.0
+
+  - id: qwen3-1.7b
+    family: qwen3
+    hf_id: Qwen/Qwen3-1.7B
+    params_b: 1.7
+    architecture: dense
+    min_vram_gb: 6
+    min_vram_qlora_gb: 4
+    min_vram_serve_gb: 4
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3080-12g, rtx-3090-24g]
+    tier: tiny
+    license: apache-2.0
+
+  - id: qwen3-4b
+    family: qwen3
+    hf_id: Qwen/Qwen3-4B
+    params_b: 4.0
+    architecture: dense
+    min_vram_gb: 12
+    min_vram_qlora_gb: 8
+    min_vram_serve_gb: 9
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: apache-2.0
+
+  - id: qwen3-8b
+    family: qwen3
+    hf_id: Qwen/Qwen3-8B
+    params_b: 8.0
+    architecture: dense
+    min_vram_gb: 18
+    min_vram_qlora_gb: 14
+    min_vram_serve_gb: 16
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g, a100-40g]
+    tier: mid
+    license: apache-2.0
+    notes: "Per Qwen team: 8B-Base ≈ Qwen2.5-14B-Base on benchmarks."
+
+  - id: qwen3-14b
+    family: qwen3
+    hf_id: Qwen/Qwen3-14B
+    params_b: 14.0
+    architecture: dense
+    min_vram_gb: 28
+    min_vram_qlora_gb: 20
+    min_vram_serve_gb: 26
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [a40-48g, rtx-6000-ada-48g, a100-40g]
+    tier: mid-large
+    license: apache-2.0
+
+  - id: qwen3-32b
+    family: qwen3
+    hf_id: Qwen/Qwen3-32B
+    params_b: 32.0
+    architecture: dense
+    min_vram_gb: 64
+    min_vram_qlora_gb: 48
+    min_vram_serve_gb: 64
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm, sglang]
+    recommended_gpu_classes: [a100-80g, h100-80g]
+    tier: large
+    license: apache-2.0
+
+  - id: qwen3-30b-a3b
+    family: qwen3
+    hf_id: Qwen/Qwen3-30B-A3B
+    params_b: 30.0
+    active_params_b: 3.0
+    architecture: moe
+    min_vram_gb: 64
+    min_vram_qlora_gb: 36
+    min_vram_serve_gb: 48
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [rtx-6000-ada-48g, l40s-48g, a100-80g]
+    tier: xl
+    license: apache-2.0
+    notes: "MoE, experimental at v0.1. 3 B active per token."
+
+  # ============================================================
+  # Family: Llama (Meta)
+  # ============================================================
+  - id: llama-3.2-1b
+    family: llama
+    hf_id: meta-llama/Llama-3.2-1B
+    params_b: 1.0
+    architecture: dense
+    min_vram_gb: 4
+    min_vram_qlora_gb: 3
+    min_vram_serve_gb: 3
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3080-12g]
+    tier: tiny
+    license: llama3.2
+
+  - id: llama-3.2-3b
+    family: llama
+    hf_id: meta-llama/Llama-3.2-3B
+    params_b: 3.0
+    architecture: dense
+    min_vram_gb: 10
+    min_vram_qlora_gb: 6
+    min_vram_serve_gb: 7
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: llama3.2
+
+  - id: llama-3.1-8b
+    family: llama
+    hf_id: meta-llama/Llama-3.1-8B
+    params_b: 8.0
+    architecture: dense
+    min_vram_gb: 18
+    min_vram_qlora_gb: 14
+    min_vram_serve_gb: 16
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g, a100-40g]
+    tier: mid
+    license: llama3.1
+    notes: "The largest open-weight finetuning ecosystem at this scale."
+
+  - id: llama-3.3-70b
+    family: llama
+    hf_id: meta-llama/Llama-3.3-70B-Instruct
+    params_b: 70.0
+    architecture: dense
+    min_vram_gb: 140
+    min_vram_qlora_gb: 48
+    min_vram_serve_gb: 140
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [a100-80g, h100-80g]
+    tier: xl
+    license: llama3.3
+    notes: "QLoRA-only at v0.1. Aspirational tier."
+
+  - id: llama-4-scout-109b
+    family: llama
+    hf_id: meta-llama/Llama-4-Scout-17B-16E
+    params_b: 109.0
+    active_params_b: 17.0
+    architecture: moe
+    min_vram_gb: 220
+    min_vram_qlora_gb: 80
+    min_vram_serve_gb: 80
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [a100-80g, h100-80g, h200-141g]
+    tier: xl
+    license: llama4
+    notes: "MoE, 16 experts, native multimodal. Experimental at v0.1, axolotl-only."
+
+  # ============================================================
+  # Family: Mistral
+  # ============================================================
+  - id: mistral-7b-v0.3
+    family: mistral
+    hf_id: mistralai/Mistral-7B-v0.3
+    params_b: 7.0
+    architecture: dense
+    min_vram_gb: 16
+    min_vram_qlora_gb: 12
+    min_vram_serve_gb: 14
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-4090-24g, rtx-3090-24g, l40s-48g]
+    tier: mid
+    license: apache-2.0
+
+  - id: mistral-nemo-12b
+    family: mistral
+    hf_id: mistralai/Mistral-Nemo-Base-2407
+    params_b: 12.0
+    architecture: dense
+    min_vram_gb: 24
+    min_vram_qlora_gb: 16
+    min_vram_serve_gb: 24
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g, a40-48g]
+    tier: mid-large
+    license: apache-2.0
+    notes: "128 K context, NVIDIA-Mistral collaboration."
+
+  - id: mistral-small-3-24b
+    family: mistral
+    hf_id: mistralai/Mistral-Small-24B-Instruct-2501
+    params_b: 24.0
+    architecture: dense
+    min_vram_gb: 48
+    min_vram_qlora_gb: 36
+    min_vram_serve_gb: 48
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-6000-ada-48g, l40s-48g, a100-80g]
+    tier: large
+    license: apache-2.0
+    notes: "Mistral's 'best in class' for 24 B at release."
+
+  # ============================================================
+  # Family: Phi (Microsoft)
+  # ============================================================
+  - id: phi-4-mini
+    family: phi
+    hf_id: microsoft/Phi-4-mini-instruct
+    params_b: 3.8
+    architecture: dense
+    min_vram_gb: 12
+    min_vram_qlora_gb: 8
+    min_vram_serve_gb: 9
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: mit
+
+  - id: phi-4-14b
+    family: phi
+    hf_id: microsoft/phi-4
+    params_b: 14.0
+    architecture: dense
+    min_vram_gb: 28
+    min_vram_qlora_gb: 20
+    min_vram_serve_gb: 26
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm, sglang]
+    recommended_gpu_classes: [a40-48g, rtx-6000-ada-48g, l40s-48g, a100-40g]
+    tier: mid-large
+    license: mit
+    notes: "14 B that benchmarks like a 32 B."
+
+  # ============================================================
+  # Family: Gemma (Google)
+  # ============================================================
+  - id: gemma-3-1b
+    family: gemma
+    hf_id: google/gemma-3-1b-it
+    params_b: 1.0
+    architecture: dense
+    min_vram_gb: 4
+    min_vram_qlora_gb: 3
+    min_vram_serve_gb: 3
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [rtx-3080-12g]
+    tier: tiny
+    license: gemma
+
+  - id: gemma-3-4b
+    family: gemma
+    hf_id: google/gemma-3-4b-it
+    params_b: 4.0
+    architecture: dense
+    min_vram_gb: 12
+    min_vram_qlora_gb: 8
+    min_vram_serve_gb: 9
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm, sglang]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: gemma
+
+  - id: gemma-3-12b
+    family: gemma
+    hf_id: google/gemma-3-12b-it
+    params_b: 12.0
+    architecture: dense
+    min_vram_gb: 24
+    min_vram_qlora_gb: 18
+    min_vram_serve_gb: 24
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [a40-48g, rtx-6000-ada-48g]
+    tier: mid-large
+    license: gemma
+
+  - id: gemma-3-27b
+    family: gemma
+    hf_id: google/gemma-3-27b-it
+    params_b: 27.0
+    architecture: dense
+    min_vram_gb: 56
+    min_vram_qlora_gb: 36
+    min_vram_serve_gb: 54
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [a100-80g, h100-80g]
+    tier: large
+    license: gemma
+
+  # ============================================================
+  # Family: DeepSeek-R1 distills
+  # ============================================================
+  - id: deepseek-r1-distill-qwen-7b
+    family: deepseek
+    hf_id: deepseek-ai/DeepSeek-R1-Distill-Qwen-7B
+    params_b: 7.0
+    architecture: dense
+    min_vram_gb: 16
+    min_vram_qlora_gb: 12
+    min_vram_serve_gb: 14
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, rtx-3090-24g]
+    tier: mid
+    license: apache-2.0
+    notes: "Reasoning-distilled Qwen2.5-7B. Strong starting point for math/code finetunes."
+
+  - id: deepseek-r1-distill-llama-8b
+    family: deepseek
+    hf_id: deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+    params_b: 8.0
+    architecture: dense
+    min_vram_gb: 18
+    min_vram_qlora_gb: 14
+    min_vram_serve_gb: 16
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g]
+    tier: mid
+    license: llama3.1
+    notes: "Reasoning-distilled Llama-3.1-8B. Popular base for further reasoning finetunes."
+
+  # ============================================================
+  # Family: LFM2 (Liquid AI)
+  # ============================================================
+  - id: lfm2-350m
+    family: lfm2
+    hf_id: LiquidAI/LFM2-350M
+    params_b: 0.35
+    architecture: hybrid
+    min_vram_gb: 3
+    min_vram_qlora_gb: 2
+    min_vram_serve_gb: 2
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [rtx-3080-12g, rtx-4000-ada-20g]
+    tier: tiny
+    license: lfm-open
+    notes: "Hybrid gated-conv + GQA. On-device. Apache-2.0-based, commercial < $10 M revenue."
+
+  - id: lfm2-700m
+    family: lfm2
+    hf_id: LiquidAI/LFM2-700M
+    params_b: 0.7
+    architecture: hybrid
+    min_vram_gb: 4
+    min_vram_qlora_gb: 3
+    min_vram_serve_gb: 2
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [rtx-3080-12g]
+    tier: tiny
+    license: lfm-open
+
+  - id: lfm2-1.2b
+    family: lfm2
+    hf_id: LiquidAI/LFM2-1.2B
+    params_b: 1.2
+    architecture: hybrid
+    min_vram_gb: 5
+    min_vram_qlora_gb: 4
+    min_vram_serve_gb: 4
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [rtx-3080-12g, rtx-3090-24g]
+    tier: tiny
+    license: lfm-open
+    notes: "Specialist for agentic tasks, RAG, data extraction."
+
+  - id: lfm2-2.6b
+    family: lfm2
+    hf_id: LiquidAI/LFM2-2.6B
+    params_b: 2.6
+    architecture: hybrid
+    min_vram_gb: 8
+    min_vram_qlora_gb: 6
+    min_vram_serve_gb: 6
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: lfm-open
+
+  - id: lfm2-8b-moe
+    family: lfm2
+    hf_id: LiquidAI/LFM2-8B-A1B
+    params_b: 8.3
+    active_params_b: 1.5
+    architecture: moe
+    min_vram_gb: 18
+    min_vram_qlora_gb: 12
+    min_vram_serve_gb: 16
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g]
+    tier: mid
+    license: lfm-open
+    notes: "MoE, 1.5 B active. Experimental at v0.1."
+
+  - id: lfm2-24b-a2b
+    family: lfm2
+    hf_id: LiquidAI/LFM2-24B-A2B
+    params_b: 24.0
+    active_params_b: 2.3
+    architecture: moe
+    min_vram_gb: 48
+    min_vram_qlora_gb: 28
+    min_vram_serve_gb: 32
+    supported_objectives: [sft]
+    supported_runtimes: [axolotl, vllm]
+    recommended_gpu_classes: [rtx-6000-ada-48g, l40s-48g, a100-80g]
+    tier: large
+    license: lfm-open
+    notes: "MoE, 2.3 B active. Largest LFM2."
+
+  # ============================================================
+  # Family: IBM Granite
+  # ============================================================
+  - id: granite-3.0-2b
+    family: granite
+    hf_id: ibm-granite/granite-3.0-2b-instruct
+    params_b: 2.0
+    architecture: dense
+    min_vram_gb: 7
+    min_vram_qlora_gb: 5
+    min_vram_serve_gb: 5
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: apache-2.0
+    notes: "Enterprise-tuned, RAG- and tool-use-friendly."
+
+  - id: granite-3.0-8b
+    family: granite
+    hf_id: ibm-granite/granite-3.0-8b-instruct
+    params_b: 8.0
+    architecture: dense
+    min_vram_gb: 18
+    min_vram_qlora_gb: 14
+    min_vram_serve_gb: 16
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g]
+    tier: mid
+    license: apache-2.0
+
+  - id: granite-4.1-8b
+    family: granite
+    hf_id: ibm-granite/granite-4.1-8b-instruct
+    params_b: 8.0
+    architecture: dense
+    min_vram_gb: 18
+    min_vram_qlora_gb: 14
+    min_vram_serve_gb: 16
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g]
+    tier: mid
+    license: apache-2.0
+    notes: "IBM's claim: competitive with 32 B-class for enterprise tasks."
+
+  # ============================================================
+  # Family: gpt-oss (OpenAI)
+  # ============================================================
+  - id: gpt-oss-20b
+    family: gpt-oss
+    hf_id: openai/gpt-oss-20b
+    params_b: 20.9
+    active_params_b: 3.6
+    architecture: moe
+    min_vram_gb: 40
+    min_vram_qlora_gb: 24
+    min_vram_serve_gb: 24
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [rtx-6000-ada-48g, l40s-48g, a100-40g]
+    tier: large
+    license: apache-2.0
+    notes: "MoE, 3.6 B active. OpenAI's first open-weights LLM (Aug 2025). Experimental at v0.1."
+
+  - id: gpt-oss-120b
+    family: gpt-oss
+    hf_id: openai/gpt-oss-120b
+    params_b: 116.8
+    active_params_b: 5.1
+    architecture: moe
+    min_vram_gb: 220
+    min_vram_qlora_gb: 80
+    min_vram_serve_gb: 80
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [a100-80g, h100-80g, h200-141g]
+    tier: xl
+    license: apache-2.0
+    notes: "Single 80 GB GPU runs inference; full SFT needs more."
+
+  # ============================================================
+  # Family: Falcon (TII)
+  # ============================================================
+  - id: falcon-3-1b
+    family: falcon
+    hf_id: tiiuae/Falcon3-1B-Base
+    params_b: 1.0
+    architecture: dense
+    min_vram_gb: 4
+    min_vram_qlora_gb: 3
+    min_vram_serve_gb: 3
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-3080-12g]
+    tier: tiny
+    license: tii-falcon-llm
+
+  - id: falcon-3-3b
+    family: falcon
+    hf_id: tiiuae/Falcon3-3B-Base
+    params_b: 3.0
+    architecture: dense
+    min_vram_gb: 10
+    min_vram_qlora_gb: 6
+    min_vram_serve_gb: 7
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-3090-24g, rtx-4090-24g]
+    tier: small
+    license: tii-falcon-llm
+
+  - id: falcon-3-7b
+    family: falcon
+    hf_id: tiiuae/Falcon3-7B-Base
+    params_b: 7.0
+    architecture: dense
+    min_vram_gb: 16
+    min_vram_qlora_gb: 12
+    min_vram_serve_gb: 14
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g]
+    tier: mid
+    license: tii-falcon-llm
+
+  - id: falcon-3-10b
+    family: falcon
+    hf_id: tiiuae/Falcon3-10B-Base
+    params_b: 10.0
+    architecture: dense
+    min_vram_gb: 22
+    min_vram_qlora_gb: 16
+    min_vram_serve_gb: 20
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, a40-48g]
+    tier: mid
+    license: tii-falcon-llm
+
+  # ============================================================
+  # Family: OLMo (Allen Institute)
+  # ============================================================
+  - id: olmo-2-7b
+    family: olmo
+    hf_id: allenai/OLMo-2-1124-7B
+    params_b: 7.0
+    architecture: dense
+    min_vram_gb: 16
+    min_vram_qlora_gb: 12
+    min_vram_serve_gb: 14
+    supported_objectives: [sft, dpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g]
+    tier: mid
+    license: apache-2.0
+    notes: "Fully open: data, code, every checkpoint. Research-friendly."
+
+  - id: olmo-3-7b
+    family: olmo
+    hf_id: allenai/OLMo-3-7B
+    params_b: 7.0
+    architecture: dense
+    min_vram_gb: 16
+    min_vram_qlora_gb: 12
+    min_vram_serve_gb: 14
+    supported_objectives: [sft, dpo, grpo]
+    supported_runtimes: [unsloth, axolotl, trl, vllm]
+    recommended_gpu_classes: [rtx-4090-24g, l40s-48g]
+    tier: mid
+    license: apache-2.0
+    notes: "Jan 2026 fully-open reasoning release."
+
+  - id: olmo-3-32b
+    family: olmo
+    hf_id: allenai/OLMo-3-32B
+    params_b: 32.0
+    architecture: dense
+    min_vram_gb: 64
+    min_vram_qlora_gb: 48
+    min_vram_serve_gb: 64
+    supported_objectives: [sft]
+    supported_runtimes: [unsloth, axolotl, vllm]
+    recommended_gpu_classes: [a100-80g, h100-80g]
+    tier: large
+    license: apache-2.0
+    notes: "Strongest fully-open 32 B-scale instruct model."

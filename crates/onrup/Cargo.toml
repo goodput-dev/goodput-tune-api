@@ -1,0 +1,43 @@
+[package]
+name        = "onrup"
+description = "The onrup control-plane binary. One binary, many roles."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[[bin]]
+name = "onrup"
+path = "src/main.rs"
+
+[dependencies]
+onrup-core         = { path = "../onrup-core" }
+onrup-templates    = { path = "../onrup-templates" }
+onrup-storage      = { path = "../onrup-storage" }
+onrup-marketplaces = { path = "../onrup-marketplaces" }
+onrup-db           = { path = "../onrup-db" }
+onrup-api          = { path = "../onrup-api" }
+onrup-logpipe      = { path = "../onrup-logpipe" }
+onrup-query        = { path = "../onrup-query" }
+
+aws-sdk-s3         = { workspace = true }
+
+clap               = { workspace = true }
+tokio              = { workspace = true }
+anyhow             = { workspace = true }
+tracing            = { workspace = true }
+tracing-subscriber = { workspace = true }
+serde              = { workspace = true }
+serde_json         = { workspace = true }
+time               = { workspace = true }
+parquet            = { workspace = true }
+arrow              = { workspace = true }
+axum               = { workspace = true }
+sqlx               = { workspace = true }
+uuid               = { workspace = true }
+reqwest            = { workspace = true }
+tower              = { workspace = true }
+
+[lints]
+workspace = true

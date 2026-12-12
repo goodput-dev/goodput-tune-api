@@ -1,0 +1,135 @@
+#!/bin/bash
+# Onstart variant: TRL preference optimisation (DPO + GRPO).
+#
+# Same skeleton, different trainer; the template's `objective` field decides
+# which TRL trainer class to instantiate.
+
+set -e
+exec > >(tee -a /workspace/run.log) 2>&1
+
+: "${RUN_ID:?}"
+: "${S3_ENDPOINT:?}"
+: "${S3_KEY:?}"
+: "${S3_SECRET:?}"
+: "${VAST_API_KEY:?}"
+: "${HF_TOKEN:?}"
+: "${MAX_LIFETIME_SECONDS:=86400}"
+: "${HEARTBEAT_URL:?}"
+
+echo "vastai destroy ${CONTAINER_ID} --api-key ${VAST_API_KEY}" | \
+  at now + $((MAX_LIFETIME_SECONDS / 60)) minutes
+
+export RCLONE_CONFIG_S3_TYPE=s3
+export RCLONE_CONFIG_S3_PROVIDER=Other
+export RCLONE_CONFIG_S3_ENDPOINT=$S3_ENDPOINT
+export RCLONE_CONFIG_S3_ACCESS_KEY_ID=$S3_KEY
+export RCLONE_CONFIG_S3_SECRET_ACCESS_KEY=$S3_SECRET
+
+cd /workspace
+curl -fsSL https://rclone.org/install.sh | bash
+pip install -q --upgrade pip
+pip install -q "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git" \
+  trl peft accelerate bitsandbytes datasets transformers
+
+rclone copy s3:onrup-admin/agent/latest/ ./agent --transfers=2
+chmod +x ./agent/onrup-agent
+./agent/onrup-agent --run-id "$RUN_ID" --heartbeat-url "$HEARTBEAT_URL" \
+  --s3-endpoint "$S3_ENDPOINT" --tenant-bucket "{{ tenant_bucket }}" \
+  --instance-id "$CONTAINER_ID" --vast-api-key "$VAST_API_KEY" \
+  --max-lifetime-seconds "$MAX_LIFETIME_SECONDS" \
+  --mode training &
+AGENT_PID=$!
+
+rclone copy "s3:{{ tenant_bucket }}/datasets/{{ dataset_id }}/validated/{{ input_format }}/" \
+  ./data --transfers=16
+rclone copy "s3:{{ tenant_bucket }}/runs/${RUN_ID}/checkpoints/" ./out --transfers=8 || true
+
+cat > train.py <<PYEOF
+import os, json
+from datasets import load_dataset
+from unsloth import FastLanguageModel, PatchDPOTrainer
+PatchDPOTrainer()
+
+run_id = os.environ["RUN_ID"]
+out_dir = "./out"
+os.makedirs(out_dir, exist_ok=True)
+
+OBJECTIVE = "{{ objective }}"        # dpo | grpo
+LR = {{ hyperparameters.learning_rate }}
+EPOCHS = {{ hyperparameters.num_epochs | default(value=1) }}
+BATCH = {{ hyperparameters.per_device_batch_size | default(value=2) }}
+GRAD_ACCUM = {{ hyperparameters.gradient_accumulation_steps | default(value=4) }}
+SEQ = {{ hyperparameters.max_seq_length | default(value=4096) }}
+BETA = {{ hyperparameters.beta | default(value=0.1) }}
+LORA_R = {{ hyperparameters.lora_r | default(value=16) }}
+LORA_ALPHA = {{ hyperparameters.lora_alpha | default(value=32) }}
+
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name="{{ hf_id }}",
+    max_seq_length=SEQ,
+    load_in_4bit=False,
+    token=os.environ.get("HF_TOKEN"),
+)
+model = FastLanguageModel.get_peft_model(
+    model, r=LORA_R, lora_alpha=LORA_ALPHA,
+    target_modules=["q_proj","k_proj","v_proj","o_proj"],
+    use_gradient_checkpointing="unsloth", random_state=42,
+)
+
+ds = load_dataset("json", data_files="./data/*.jsonl", split="train")
+
+if OBJECTIVE == "dpo":
+    from trl import DPOTrainer, DPOConfig
+    trainer = DPOTrainer(
+        model=model, ref_model=None,                 # peft model uses adapter-disabled refs
+        args=DPOConfig(
+            output_dir=out_dir,
+            per_device_train_batch_size=BATCH,
+            gradient_accumulation_steps=GRAD_ACCUM,
+            learning_rate=LR, num_train_epochs=EPOCHS,
+            beta=BETA, max_length=SEQ, max_prompt_length=SEQ // 2,
+            logging_steps=10, save_strategy="steps",
+            save_steps={{ hyperparameters.save_steps | default(value=200) }},
+            save_total_limit=5, bf16=True, report_to="none",
+        ),
+        train_dataset=ds, tokenizer=tokenizer,
+    )
+
+elif OBJECTIVE == "grpo":
+    from trl import GRPOTrainer, GRPOConfig
+    NUM_GEN = {{ hyperparameters.num_generations | default(value=8) }}
+    # NOTE: a real GRPO setup needs a verifier/reward function. Operators provide it
+    # via the dataset's `expected_answer` column + a default exact-match verifier.
+    def reward_exact(prompts, completions, **kwargs):
+        return [float(c.strip() == kwargs["expected_answer"][i].strip())
+                for i, c in enumerate(completions)]
+    trainer = GRPOTrainer(
+        model=model, reward_funcs=[reward_exact],
+        args=GRPOConfig(
+            output_dir=out_dir,
+            per_device_train_batch_size=BATCH,
+            gradient_accumulation_steps=GRAD_ACCUM,
+            learning_rate=LR, num_train_epochs=EPOCHS,
+            num_generations=NUM_GEN, max_prompt_length=SEQ // 2,
+            max_completion_length=SEQ // 2, logging_steps=10,
+            save_strategy="steps",
+            save_steps={{ hyperparameters.save_steps | default(value=200) }},
+            save_total_limit=5, bf16=True, report_to="none",
+        ),
+        train_dataset=ds, tokenizer=tokenizer,
+    )
+else:
+    raise ValueError(f"unknown objective {OBJECTIVE}")
+
+stats = trainer.train()
+trainer.save_model(out_dir + "/final")
+with open(out_dir + "/training_summary.json", "w") as f:
+    json.dump({"objective": OBJECTIVE, "run_id": run_id, "stats": str(stats)}, f)
+PYEOF
+
+HF_TOKEN=$HF_TOKEN python train.py
+
+kill $AGENT_PID || true
+./agent/onrup-agent --finalize --run-id "$RUN_ID" \
+  --tenant-bucket "{{ tenant_bucket }}" --instance-id "$CONTAINER_ID" \
+  --vast-api-key "$VAST_API_KEY"

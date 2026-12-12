@@ -1,0 +1,36 @@
+id: qwen3-0.6b-sft-lora-tiny
+version: 1
+label: "Qwen3 0.6B · Instruction tuning · LoRA · 1×12GB · tiny"
+description: "Cheapest SFT in the catalog. Runs on entry-level 12GB cards. Great hello-finetune."
+status: stable
+
+applies_to_models: [qwen3-0.6b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Qwen3 family is unsloth-supported (per the official model catalog). 0.6B fits on a
+  12GB card with room for r=16 LoRA at 4096 seq length. Picked rtx-3080-12g as the
+  cheap entry-level GPU; this is the "$0.10 hello-finetune" template.
+adapter: lora
+gpu_class: rtx-3080-12g
+expected_minutes_per_1k_rows: 1
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 3e-4
+  num_epochs: 3
+  per_device_batch_size: 8
+  gradient_accumulation_steps: 2
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

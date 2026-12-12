@@ -1,0 +1,101 @@
+#!/bin/bash
+# Onstart variant: axolotl QLoRA.
+#
+# Same skeleton as axolotl-sft but with 4-bit base + QLoRA-specific config.
+# Used for MoE/hybrid-arch models that unsloth doesn't cover.
+
+set -e
+exec > >(tee -a /workspace/run.log) 2>&1
+
+: "${RUN_ID:?}"
+: "${S3_ENDPOINT:?}"
+: "${S3_KEY:?}"
+: "${S3_SECRET:?}"
+: "${VAST_API_KEY:?}"
+: "${HF_TOKEN:?}"
+: "${MAX_LIFETIME_SECONDS:=86400}"
+: "${HEARTBEAT_URL:?}"
+
+echo "vastai destroy ${CONTAINER_ID} --api-key ${VAST_API_KEY}" | \
+  at now + $((MAX_LIFETIME_SECONDS / 60)) minutes
+
+export RCLONE_CONFIG_S3_TYPE=s3
+export RCLONE_CONFIG_S3_PROVIDER=Other
+export RCLONE_CONFIG_S3_ENDPOINT=$S3_ENDPOINT
+export RCLONE_CONFIG_S3_ACCESS_KEY_ID=$S3_KEY
+export RCLONE_CONFIG_S3_SECRET_ACCESS_KEY=$S3_SECRET
+
+cd /workspace
+curl -fsSL https://rclone.org/install.sh | bash
+pip install -q --upgrade pip
+pip install -q "axolotl @ git+https://github.com/axolotl-ai-cloud/axolotl.git" \
+  trl peft accelerate bitsandbytes datasets
+
+rclone copy s3:onrup-admin/agent/latest/ ./agent --transfers=2
+chmod +x ./agent/onrup-agent
+./agent/onrup-agent --run-id "$RUN_ID" --heartbeat-url "$HEARTBEAT_URL" \
+  --s3-endpoint "$S3_ENDPOINT" --tenant-bucket "{{ tenant_bucket }}" \
+  --instance-id "$CONTAINER_ID" --vast-api-key "$VAST_API_KEY" \
+  --max-lifetime-seconds "$MAX_LIFETIME_SECONDS" \
+  --mode training &
+AGENT_PID=$!
+
+rclone copy "s3:{{ tenant_bucket }}/datasets/{{ dataset_id }}/validated/{{ input_format }}/" \
+  ./data --transfers=16
+rclone copy "s3:{{ tenant_bucket }}/runs/${RUN_ID}/checkpoints/" ./out --transfers=8 || true
+
+cat > train.yml <<YAMLEOF
+base_model: "{{ hf_id }}"
+load_in_4bit: true
+strict: false
+
+bnb_4bit_compute_dtype: bfloat16
+bnb_4bit_quant_type: nf4
+bnb_4bit_use_double_quant: true
+
+datasets:
+  - path: ./data
+    type: chat_template
+
+dataset_prepared_path: ./prepared
+output_dir: ./out
+
+sequence_len: {{ hyperparameters.max_seq_length | default(value=4096) }}
+sample_packing: true
+
+adapter: qlora
+lora_r: {{ hyperparameters.lora_r | default(value=16) }}
+lora_alpha: {{ hyperparameters.lora_alpha | default(value=32) }}
+lora_dropout: 0.05
+lora_target_modules:
+{%- for m in hyperparameters.lora_target_modules | default(value=["q_proj","k_proj","v_proj","o_proj"]) %}
+  - {{ m }}
+{%- endfor %}
+
+gradient_accumulation_steps: {{ hyperparameters.gradient_accumulation_steps }}
+micro_batch_size: {{ hyperparameters.per_device_batch_size }}
+num_epochs: {{ hyperparameters.num_epochs }}
+optimizer: paged_adamw_8bit
+lr_scheduler: cosine
+learning_rate: {{ hyperparameters.learning_rate }}
+warmup_ratio: 0.03
+
+bf16: auto
+flash_attention: true
+
+logging_steps: 10
+save_strategy: steps
+save_steps: {{ hyperparameters.save_steps | default(value=200) }}
+save_total_limit: 5
+
+report_to: []
+YAMLEOF
+
+HF_TOKEN=$HF_TOKEN accelerate launch -m axolotl.cli.train ./train.yml
+
+cp -r ./out ./out/final 2>/dev/null || true
+
+kill $AGENT_PID || true
+./agent/onrup-agent --finalize --run-id "$RUN_ID" \
+  --tenant-bucket "{{ tenant_bucket }}" --instance-id "$CONTAINER_ID" \
+  --vast-api-key "$VAST_API_KEY"

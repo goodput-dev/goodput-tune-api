@@ -1,0 +1,37 @@
+id: falcon-3-7b-sft-lora-fast
+version: 1
+label: "Falcon 3 7B · Instruction tuning · LoRA · 1×24GB · fast"
+description: "TII's Falcon 3 7B SFT. Apache 2.0 enterprise-grade alternative."
+status: stable
+
+applies_to_models: [falcon-3-7b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Falcon 3 uses a Llama-derivative architecture; unsloth's Llama path covers it.
+  Falcon 3 family includes a depth-upscaled 10B with strong sub-13B benchmark scores.
+  Apache 2.0 license + TII's open ecosystem makes Falcon a credible alternative for
+  sovereignty-conscious tenants.
+adapter: lora
+gpu_class: rtx-4090-24g
+expected_minutes_per_1k_rows: 4
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 2e-4
+  num_epochs: 3
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

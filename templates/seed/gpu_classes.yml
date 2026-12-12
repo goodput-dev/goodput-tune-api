@@ -1,0 +1,133 @@
+# GPU class catalog. Seeded into the gpu_classes Postgres table on first boot
+# and on `onrup templates reload`. Adding a class = a new row here.
+#
+# typical_dph_cents is a *prior* used for ETA/cost previews. Live offers from
+# the rental marketplace can be cheaper or pricier; the matcher reads dph from
+# the actual offer at selection time. See docs/gpu-availability.md.
+#
+# dlperf_floor is the rental-API's normalised throughput score; offers below
+# this floor get rejected for the class. Source: empirically calibrated against
+# observed Run throughput on each card type (refined by the learning loop).
+
+classes:
+  # ---------- low-tier (≤ 12 GB VRAM) ----------
+  - id: rtx-3080-12g
+    display: RTX 3080
+    vram_gb: 12
+    pcie_bw_gbps_floor: 8
+    dlperf_floor: 12
+    typical_dph_cents: 7
+    suggested_batch_sizes: { sft_lora_tiny: 8, sft_lora_small: 4 }
+    use_cases: [tiny SFT (≤2 B params), tiny inference]
+
+  - id: rtx-4000-ada-20g
+    display: RTX 4000 Ada
+    vram_gb: 20
+    pcie_bw_gbps_floor: 12
+    dlperf_floor: 16
+    typical_dph_cents: 7
+    suggested_batch_sizes: { vllm_serve_tiny: 32 }
+    use_cases: [tiny inference, low-latency serve]
+
+  # ---------- 24 GB tier ----------
+  - id: l4-24g
+    display: L4
+    vram_gb: 24
+    pcie_bw_gbps_floor: 12
+    dlperf_floor: 18
+    typical_dph_cents: 13
+    suggested_batch_sizes: { vllm_serve_small: 32 }
+    use_cases: [efficient inference, low-power serving]
+
+  - id: rtx-3090-24g
+    display: RTX 3090
+    vram_gb: 24
+    pcie_bw_gbps_floor: 14
+    dlperf_floor: 22
+    typical_dph_cents: 17
+    suggested_batch_sizes: { sft_qlora_8b: 4, sft_lora_3b: 4 }
+    use_cases: [budget QLoRA workhorse, 7-8 B QLoRA, 3-4 B LoRA]
+
+  - id: rtx-4090-24g
+    display: RTX 4090
+    vram_gb: 24
+    pcie_bw_gbps_floor: 16
+    dlperf_floor: 35
+    typical_dph_cents: 29
+    suggested_batch_sizes: { sft_lora_8b: 4, sft_qlora_14b: 2, vllm_serve_8b: 32 }
+    use_cases: [mainstream sweet spot, 4-8 B LoRA, multi-LoRA serving]
+
+  # ---------- 40-48 GB tier ----------
+  - id: a40-48g
+    display: A40
+    vram_gb: 48
+    pcie_bw_gbps_floor: 14
+    dlperf_floor: 25
+    typical_dph_cents: 32
+    suggested_batch_sizes: { sft_lora_14b: 2, dpo_lora_8b: 2 }
+    use_cases: [mid-tier 12-14 B LoRA, DPO with reference, 24 B QLoRA]
+
+  - id: rtx-6000-ada-48g
+    display: RTX 6000 Ada
+    vram_gb: 48
+    pcie_bw_gbps_floor: 16
+    dlperf_floor: 38
+    typical_dph_cents: 47
+    suggested_batch_sizes: { sft_lora_14b: 2, sft_qlora_24b: 1 }
+    use_cases: [high-end Ada workstation, 24 B QLoRA, 14 B LoRA fast]
+
+  - id: l40s-48g
+    display: L40S
+    vram_gb: 48
+    pcie_bw_gbps_floor: 16
+    dlperf_floor: 40
+    typical_dph_cents: 60
+    suggested_batch_sizes: { vllm_serve_8b_multi_lora: 32 }
+    use_cases: [newer 48 GB datacenter, multi-LoRA serving 8 B base]
+
+  - id: a6000-48g
+    display: A6000
+    vram_gb: 48
+    pcie_bw_gbps_floor: 14
+    dlperf_floor: 28
+    typical_dph_cents: 50
+    suggested_batch_sizes: { sft_lora_14b: 2 }
+    use_cases: [plentiful 48 GB datacenter, 14 B LoRA, multi-LoRA serving]
+
+  - id: a100-40g
+    display: A100 40 GB
+    vram_gb: 40
+    pcie_bw_gbps_floor: 16
+    dlperf_floor: 50
+    typical_dph_cents: 90
+    suggested_batch_sizes: { sft_lora_14b: 2 }
+    use_cases: [datacenter staple, no fp8, 12-14 B LoRA, full SFT for tiny models]
+
+  # ---------- 80 GB tier ----------
+  - id: a100-80g
+    display: A100 80 GB
+    vram_gb: 80
+    pcie_bw_gbps_floor: 16
+    dlperf_floor: 50
+    typical_dph_cents: 129
+    suggested_batch_sizes: { sft_qlora_70b: 1, sft_qlora_32b: 2 }
+    use_cases: [70 B QLoRA, 32 B full LoRA, large reasoning runs]
+
+  - id: h100-80g
+    display: H100 80 GB
+    vram_gb: 80
+    pcie_bw_gbps_floor: 24
+    dlperf_floor: 90
+    typical_dph_cents: 199
+    suggested_batch_sizes: { sft_qlora_70b: 1, sft_lora_32b: 2 }
+    use_cases: [premium training and serving, fp8, fastest single-GPU runs]
+
+  # ---------- frontier ----------
+  - id: h200-141g
+    display: H200
+    vram_gb: 141
+    pcie_bw_gbps_floor: 24
+    dlperf_floor: 100
+    typical_dph_cents: 350
+    suggested_batch_sizes: { sft_qlora_moe: 1 }
+    use_cases: [MoE training, very long context, frontier]

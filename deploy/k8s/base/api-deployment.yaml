@@ -1,0 +1,181 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onrup-api
+  labels:
+    app.kubernetes.io/name: onrup-api
+    app.kubernetes.io/part-of: onrup
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: onrup-api
+        app.kubernetes.io/part-of: onrup
+    spec:
+      serviceAccountName: onrup-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ghcr.io/goodput-dev/onrup:replace-with-digest
+          imagePullPolicy: IfNotPresent
+          args: ["api"]
+          env:
+            - name: ONRUP_ENV
+              value: production
+            - name: ONRUP_API_BIND
+              value: 0.0.0.0:8080
+            - name: RUST_LOG
+              value: info,sqlx=warn,hyper=warn,aws_smithy_runtime=warn
+            # Browsers reject a wildcard CORS origin on credentialed requests,
+            # and the console sends credentials. This must be the exact console
+            # origin; the API refuses to start with `*` or a plaintext origin.
+            - name: ONRUP_CORS_ALLOWED_ORIGINS
+              value: https://console.onrup.com
+            - name: ONRUP_CONSOLE_BASE_URL
+              value: https://console.onrup.com
+
+            # Connects as the non-owner `onrup_api` role so the RLS policies
+            # actually bind. Startup fails if this role can bypass them.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: database-url
+            - name: JWT_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: jwt-signing-key
+
+            - name: S3_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-endpoint
+            - name: S3_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-region
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-access-key
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-secret-key
+            # Addressing style is a property of *which provider* the endpoint
+            # points at, so it travels with the endpoint in the secret rather
+            # than being hardcoded here. Hetzner requires path-style ("true");
+            # Backblaze B2 and AWS require virtual-hosted ("false"). Hardcoding
+            # it guarantees it eventually disagrees with S3_ENDPOINT.
+            # Verify with `onrup storage-probe` before pointing at a new store.
+            - name: S3_FORCE_PATH_STYLE
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: s3-force-path-style
+
+            - name: STRIPE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: stripe-secret-key
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: stripe-webhook-secret
+
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: smtp-host
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: smtp-username
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: smtp-password
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: smtp-from
+          ports:
+            - name: http
+              containerPort: 8080
+          # Liveness asks only whether the event loop turns, so a database
+          # outage cannot cascade into a cluster-wide restart storm.
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 3
+          # Readiness checks Postgres and schema compatibility, so a replica
+          # running ahead of an unmigrated database never takes traffic.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          # Slow-start allowance: a pod that has not become ready within two
+          # minutes is restarted rather than left hanging.
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              # No CPU limit: throttling an async runtime mid-request adds tail
+              # latency for no isolation benefit at this size. The request
+              # reserves the floor and the node pool is sized for it.
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # readOnlyRootFilesystem still needs somewhere writable for TLS and
+        # SDK scratch files.
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+      # Must exceed the longest in-flight request. The API drains on SIGTERM
+      # rather than dropping connections, which is what makes maxUnavailable: 0
+      # a genuinely zero-downtime rollout.
+      terminationGracePeriodSeconds: 45

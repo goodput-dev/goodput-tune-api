@@ -1,0 +1,57 @@
+# Rendered by the automation controller after entitlement and cost authorization.
+# This checked-in example is suspended so applying it consumes no compute.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: onrup-automation-example
+  namespace: onrup
+  labels:
+    app.kubernetes.io/name: onrup-automation
+    onrup.com/job-id: example
+spec:
+  suspend: true
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  ttlSecondsAfterFinished: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: onrup-automation
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: runner
+          image: ghcr.io/goodput-dev/onrup-automation:replace-with-digest
+          command: ["/workspace/scripts/run_claude_automation.sh"]
+          env:
+            - name: ONRUP_AUTOMATION_SKILL
+              value: dataset-generator
+            - name: ONRUP_AUTOMATION_BRIEF
+              value: /workspace/inputs/brief.md
+            - name: ONRUP_AUTOMATION_OUTPUT_DIR
+              value: /workspace/outputs
+            - name: ONRUP_OLLAMA_MODEL
+              value: kimi-k2.5:cloud
+            - name: ONRUP_MAX_TURNS
+              value: "24"
+            - name: OLLAMA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-automation-example
+                  key: ollama-api-key
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

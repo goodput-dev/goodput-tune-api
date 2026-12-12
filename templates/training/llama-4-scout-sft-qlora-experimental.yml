@@ -1,0 +1,36 @@
+id: llama-4-scout-sft-qlora-experimental
+version: 1
+label: "Llama 4 Scout 109B (MoE) · Instruction tuning · QLoRA · 1×80GB · experimental"
+description: "MoE finetune: 109B total / 17B active. EXPERIMENTAL — Llama 4 + axolotl path is still maturing."
+status: experimental
+
+applies_to_models: [llama-4-scout-109b]
+objective: sft
+runtime: axolotl
+selection_rationale: |
+  Llama 4 Scout is 109B MoE with 16 experts and native multimodal support. Unsloth
+  coverage for Llama 4 MoE is still maturing as of v0.1; axolotl is the stable path.
+  QLoRA on the active-parameter projection (~17B equivalent) fits on 80GB; A100-80g
+  for cost, h100 for premium. Strict experimental status: smoke-test on small data first.
+adapter: qlora
+gpu_class: a100-80g
+expected_minutes_per_1k_rows: 60
+
+input_format: sft-chatml
+onstart_variant: axolotl-qlora
+
+hyperparameters:
+  learning_rate: 8e-5
+  num_epochs: 1
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 50
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - gradient_accumulation_steps

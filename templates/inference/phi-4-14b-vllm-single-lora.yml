@@ -1,0 +1,26 @@
+id: phi-4-14b-vllm-single-lora
+version: 1
+label: "Phi-4 14B · vLLM · 1×48GB · single LoRA"
+description: "Single-tenant Phi-4 14B serving with one attached LoRA."
+status: stable
+
+applies_to_models: [phi-4-14b]
+runtime: vllm
+selection_rationale: |
+  Phi-4 14B in fp16 needs ~26GB; 48GB cards are the smallest that fit it cleanly with
+  KV cache reserve. A40 is the cost-effective 48GB datacenter pick. fp8 quantisation
+  on h100 would let it fit on 24GB but at v0.1 we keep the path simple (fp16).
+gpu_class: a40-48g
+
+engine_config:
+  max_model_len: 16384
+  kv_cache_dtype: auto
+  quantization: null
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 1
+  max_lora_rank: 32
+
+max_loras_per_pod: 1
+base_vram_budget_mb: 28000
+per_lora_vram_budget_mb: 0

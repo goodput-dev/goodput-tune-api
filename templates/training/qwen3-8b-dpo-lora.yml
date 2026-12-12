@@ -1,0 +1,39 @@
+id: qwen3-8b-dpo-lora
+version: 1
+label: "Qwen3 8B · Preference tuning (DPO) · LoRA · 1×48GB"
+description: "DPO preference optimisation on Qwen3 8B. Needs 48GB to hold policy + reference model."
+status: stable
+
+applies_to_models: [qwen3-8b]
+objective: dpo
+runtime: trl
+selection_rationale: |
+  DPO requires both a trained policy AND a frozen reference model in VRAM. For 8B at
+  bf16 that's 32GB+ on the model side alone. Picked a40-48g for the cost/headroom; the
+  unsloth+TRL path uses adapter-disabled forward passes for the reference, keeping
+  the budget tractable. RL family's canonical TRL trainer.
+adapter: lora
+gpu_class: a40-48g
+expected_minutes_per_1k_rows: 12
+
+input_format: dpo-pairs
+onstart_variant: trl-preference
+
+hyperparameters:
+  learning_rate: 5e-6
+  num_epochs: 1
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 4
+  max_seq_length: 4096
+  beta: 0.1
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 100
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps
+  - beta

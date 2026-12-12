@@ -1,0 +1,28 @@
+# Two replicas is the minimum at which a PodDisruptionBudget can do anything:
+# with one replica, `minAvailable: 1` blocks every voluntary eviction instead
+# of protecting availability, and a node drain wedges.
+#
+# Spread across zones so a single-zone outage does not take both.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onrup-api
+spec:
+  replicas: 2
+  template:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          # Schedulable-but-unbalanced beats unschedulable: a single-zone
+          # cluster must not fail to place the second replica.
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: onrup-api
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: onrup-api

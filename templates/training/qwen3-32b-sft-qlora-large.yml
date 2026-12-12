@@ -1,0 +1,35 @@
+id: qwen3-32b-sft-qlora-large
+version: 1
+label: "Qwen3 32B · Instruction tuning · QLoRA · 1×80GB · large"
+description: "Qwen3 32B finetune on an A100/H100. Strong reasoning, large adapter capacity."
+status: stable
+
+applies_to_models: [qwen3-32b]
+objective: sft
+runtime: unsloth
+selection_rationale: |
+  Qwen3 32B QLoRA needs ~48GB; A100-80g gives plenty of headroom for batch=1×accum=16
+  at seq=4096. Unsloth's Qwen3 family path is current-gen-supported.
+adapter: qlora
+gpu_class: a100-80g
+expected_minutes_per_1k_rows: 18
+
+input_format: sft-chatml
+onstart_variant: unsloth-sft
+
+hyperparameters:
+  learning_rate: 1e-4
+  num_epochs: 3
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 16
+  max_seq_length: 4096
+  lora_r: 16
+  lora_alpha: 32
+  lora_target_modules: [q_proj, k_proj, v_proj, o_proj]
+  save_steps: 200
+
+overridable:
+  - learning_rate
+  - num_epochs
+  - per_device_batch_size
+  - gradient_accumulation_steps

@@ -1,0 +1,27 @@
+id: llama-3.1-8b-vllm-single-lora
+version: 1
+label: "Llama 3.1 8B · vLLM · 1×24GB · single LoRA"
+description: "Single-tenant Llama-3.1-8B serving with one attached LoRA. The reference 8B serving template."
+status: stable
+
+applies_to_models: [llama-3.1-8b]
+runtime: vllm
+selection_rationale: |
+  Llama 3.1 8B is the most-validated open-weight 8B base for production serving.
+  vLLM's Llama path is the most exercised of any model+engine combo. RTX 4090 for
+  single-LoRA at fp16; for multi-LoRA cost-share use the qwen3-8b-vllm-multi-lora-24g
+  variant (Qwen3 has slightly tighter VRAM headroom for our co-residency budget).
+gpu_class: rtx-4090-24g
+
+engine_config:
+  max_model_len: 8192
+  kv_cache_dtype: auto
+  quantization: null
+  tensor_parallel_size: 1
+  enable_lora: true
+  max_loras: 1
+  max_lora_rank: 32
+
+max_loras_per_pod: 1
+base_vram_budget_mb: 16000
+per_lora_vram_budget_mb: 0

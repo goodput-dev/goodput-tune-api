@@ -1,0 +1,132 @@
+# Marketplace catalog. Loaded into the marketplaces Postgres table on first
+# boot and on `onrup templates reload`.
+#
+# Tenants never see this list — it's purely operator-side metadata for the
+# matcher, poller, janitor, and reconciliation paths. See docs/marketplaces.md.
+#
+# Field meanings:
+#   id                       — stable identifier matching the Rust impl's id()
+#   display                  — admin-shell display name (no tenant-facing surface)
+#   status                   — live | planned | retired
+#   integration_target       — the v in which this marketplace ships
+#   poll_interval_seconds    — how often vast-poller equivalent ticks for this marketplace
+#   typical_supply_floor     — minimum offer count we expect to see for a 4090 at any given hour;
+#                              alerts admin when live count drops below
+#   pricing_tier_bias        — "cheap" | "balanced" | "premium" — heuristic only,
+#                              actual offer pricing is read live
+#   reliability_bias         — "lower" | "comparable" | "higher" — heuristic for
+#                              admin guidance; matcher uses live reliability scores
+#   destroy_api              — short description of the destroy primitive
+#   notes                    — operator-only colour
+
+marketplaces:
+  - id: vast
+    display: Vast.ai
+    status: live
+    integration_target: v0.1
+    poll_interval_seconds: 60
+    typical_supply_floor: { rtx-4090-24g: 1500, a100-80g: 200, h100-80g: 80 }
+    pricing_tier_bias: cheap
+    reliability_bias: lower
+    destroy_api: "vastai destroy <container_id> --api-key <key>"
+    notes: |
+      Largest decentralized marketplace, 20k+ GPUs across 1.4k+ providers.
+      Mix of community + verified datacenter. The supply baseline.
+
+  - id: runpod-community
+    display: RunPod Community
+    status: planned
+    integration_target: v0.2
+    poll_interval_seconds: 60
+    typical_supply_floor: { rtx-4090-24g: 1000, a100-80g: 100, h100-80g: 50 }
+    pricing_tier_bias: cheap
+    reliability_bias: comparable
+    destroy_api: "runpodctl remove pod <pod_id>"
+    notes: |
+      Second-largest decentralized pool. Adds ~50% more 4090/3090 supply at
+      typically 10-20% higher prices than Vast.ai. Different host base,
+      useful for diversity.
+
+  - id: saladcloud
+    display: SaladCloud
+    status: planned
+    integration_target: v0.2
+    poll_interval_seconds: 90
+    typical_supply_floor: { rtx-4090-24g: 800, a100-80g: 30, h100-80g: 10 }
+    pricing_tier_bias: cheap
+    reliability_bias: lower
+    destroy_api: "salad container-groups stop"
+    notes: |
+      Distributed-consumer GPU floor (cheapest segment). Especially strong on
+      RTX 3090 / 4090. Reliability is the lowest of the three; our hard floors
+      filter aggressively. Long-tail of consumer hosts; expect ~30-50% rejection
+      rate on hard floors.
+
+  - id: tensordock
+    display: TensorDock
+    status: planned
+    integration_target: v0.3
+    poll_interval_seconds: 120
+    typical_supply_floor: { rtx-4090-24g: 200, a100-80g: 80, h100-80g: 40 }
+    pricing_tier_bias: balanced
+    reliability_bias: higher
+    destroy_api: "tensordock virtualmachine delete"
+    notes: |
+      Datacenter-class supply. Better reliability than community marketplaces,
+      fewer offers. Good fit for serving (latency-sensitive). Higher floor
+      prices, lower reliability tax.
+
+  - id: hyperbolic
+    display: Hyperbolic
+    status: planned
+    integration_target: v0.3
+    poll_interval_seconds: 120
+    typical_supply_floor: { a100-80g: 50, h100-80g: 30, h200-141g: 10 }
+    pricing_tier_bias: balanced
+    reliability_bias: comparable
+    destroy_api: "hyperbolic instance terminate"
+    notes: |
+      Newer entrant; competitive on H100 / H200. Worth supporting once they
+      have track record. Datacenter pool.
+
+  - id: fluidstack
+    display: FluidStack
+    status: planned
+    integration_target: v0.4
+    poll_interval_seconds: 300
+    typical_supply_floor: { a100-80g: 40, h100-80g: 30 }
+    pricing_tier_bias: premium
+    reliability_bias: higher
+    destroy_api: "fluidstack vm delete"
+    notes: |
+      Managed clusters; targeted at enterprise reservation use cases. Premium
+      pricing, very low reliability tax. Worth including for the "enterprise
+      fallback when community supply is tight" tier.
+
+  - id: crusoe
+    display: Crusoe
+    status: planned
+    integration_target: v0.4
+    poll_interval_seconds: 300
+    typical_supply_floor: { a100-80g: 20, h100-80g: 20 }
+    pricing_tier_bias: balanced
+    reliability_bias: higher
+    destroy_api: "crusoe compute vms delete"
+    notes: |
+      Flare-gas-powered datacenters; ESG / sustainability angle for
+      conscious tenants. Datacenter-grade reliability.
+
+  - id: lambda
+    display: Lambda Cloud
+    status: planned
+    integration_target: v0.4
+    poll_interval_seconds: 600
+    typical_supply_floor: { a100-80g: 100, h100-80g: 80 }
+    pricing_tier_bias: premium
+    reliability_bias: higher
+    destroy_api: "lambdacloud instance terminate"
+    notes: |
+      Premium-tier datacenter pool. Inclusion makes onrup viable for
+      customers willing to pay datacenter prices for stability — also useful
+      as a "fallback when community supply is tight" tier. Subject to their
+      supply constraints (H100 waitlists in peak periods).

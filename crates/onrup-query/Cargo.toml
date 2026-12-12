@@ -1,0 +1,22 @@
+[package]
+name        = "onrup-query"
+description = "DataFusion-based query layer over the onrup object-storage Parquet rollups."
+version.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+rust-version.workspace = true
+publish                = false
+
+[dependencies]
+onrup-storage = { path = "../onrup-storage" }
+
+datafusion     = { workspace = true }
+object_store   = { workspace = true }
+arrow          = { workspace = true }
+tokio          = { workspace = true }
+anyhow         = { workspace = true }
+tracing        = { workspace = true }
+url            = "2"
+
+[lints]
+workspace = true

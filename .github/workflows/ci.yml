@@ -1,0 +1,177 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --workspace --all-targets
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --all-targets
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  templates:
+    name: Templates check
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo run -p onrup -- templates check
+
+  storage-integration:
+    name: Storage integration (MinIO)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 15
+    services:
+      minio:
+        image: minio/minio:latest
+        env:
+          MINIO_ROOT_USER: onrup
+          MINIO_ROOT_PASSWORD: onruplocal
+        ports:
+          - 9000:9000
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+          --entrypoint sh
+        # minio image needs a command override to run `minio server`.
+    env:
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: onrup
+      S3_SECRET_KEY: onruplocal
+      S3_FORCE_PATH_STYLE: "true"
+      ONRUP_TEST_S3: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Start MinIO container (sidecar)
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=onrup -e MINIO_ROOT_PASSWORD=onruplocal \
+            minio/minio:latest server /data
+          # wait for readiness
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9000/minio/health/live; then
+              echo "MinIO ready"; break
+            fi
+            sleep 2
+          done
+      - run: cargo test -p onrup-storage --test object_round_trip -- --ignored --nocapture
+      - run: cargo test -p onrup-logpipe --test rollup_e2e -- --ignored --nocapture
+      # Proves the abort path actually reclaims. A janitor that never aborts
+      # passes every "fresh uploads are preserved" check, so this is the one
+      # that matters for the multipart leak.
+      - run: cargo test -p onrup-storage --test multipart_reclaim -- --ignored --nocapture
+      # Concurrent appends are the property the operation log rests on, and the
+      # failure mode is provider-specific: MinIO rejects a contended
+      # conditional PUT by closing the connection rather than returning 412.
+      - run: cargo test -p onrup-storage --test event_append -- --ignored --nocapture
+      # Verifies the provider honours If-None-Match and reports multipart
+      # uploads — the two capabilities the control plane's correctness rests on.
+      - name: storage-probe (provider capability contract)
+        run: cargo run --quiet -p onrup -- storage-probe
+
+  smoke-local:
+    name: Local smoke (agent + heartbeat + negative)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: onrup
+          POSTGRES_PASSWORD: onrup
+          POSTGRES_DB: onrup
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U onrup"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://onrup:onrup@localhost:5432/onrup
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: onrup
+      S3_SECRET_KEY: onruplocal
+      S3_FORCE_PATH_STYLE: "true"
+      ONRUP_ENV: local
+      AWS_ACCESS_KEY_ID: onrup
+      AWS_SECRET_ACCESS_KEY: onruplocal
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install awscli (needed by the smoke scripts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq awscli postgresql-client
+      - name: Start MinIO container
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=onrup -e MINIO_ROOT_PASSWORD=onruplocal \
+            minio/minio:latest server /data
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:9000/minio/health/live; then
+              echo "MinIO ready"; break
+            fi
+            sleep 2
+          done
+      - name: Create onrup bucket
+        run: aws --endpoint-url $S3_ENDPOINT s3 mb s3://onrup
+      - name: Migrate + seed Postgres
+        run: |
+          cargo run --quiet -p onrup -- db migrate
+          cargo run --quiet -p onrup -- db seed
+      - name: smoke_train.sh (local agent + msgpack + DataFusion cycle)
+        run: ./scripts/smoke_train.sh
+      - name: smoke_negative.sh (8 negative + security checks)
+        run: ./scripts/smoke_negative.sh

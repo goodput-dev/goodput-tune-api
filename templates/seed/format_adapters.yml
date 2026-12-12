@@ -1,0 +1,47 @@
+# Dataset-format converters. Loaded into the format_adapters table.
+# See docs/datasets.md.
+#
+# Each adapter is a Python callable that reads (S3 key, options) and writes a
+# trainer-ready file under datasets/<id>/validated/<format>/.
+
+adapters:
+  - id: sharegpt-to-chatml
+    from_format: jsonl-sharegpt
+    to_format: sft-chatml
+    python_module: onrup.adapters.sharegpt_to_chatml
+    description: |
+      Convert ShareGPT-shaped JSONL ({conversations: [{from, value}, ...]}) into
+      ChatML messages ({messages: [{role, content}, ...]}). Handles "system"
+      promotion and gpt/assistant/user role normalisation.
+
+  - id: instruct-to-chatml
+    from_format: jsonl-instruct
+    to_format: sft-chatml
+    python_module: onrup.adapters.instruct_to_chatml
+    description: |
+      Convert {instruction, input, output} JSONL (Alpaca-shape) into ChatML.
+      Optional system-prompt template configurable per Run.
+
+  - id: pref-jsonl-to-dpo
+    from_format: jsonl-pref
+    to_format: dpo-pairs
+    python_module: onrup.adapters.preference_jsonl_to_dpo
+    description: |
+      Convert {prompt, chosen, rejected} JSONL into TRL DPO format. Strips
+      mismatched lengths and rebalances if dataset is heavily skewed.
+
+  - id: prompt-to-grpo
+    from_format: jsonl-prompt
+    to_format: grpo-prompts
+    python_module: onrup.adapters.prompt_to_grpo
+    description: |
+      Convert {prompt, expected_answer?} JSONL into TRL GRPO format. Optional
+      expected_answer is used by the verifier callback.
+
+  - id: csv-to-sharegpt
+    from_format: csv
+    to_format: jsonl-sharegpt
+    python_module: onrup.adapters.csv_to_sharegpt
+    description: |
+      Convert (user, assistant) two-column CSV into ShareGPT JSONL. Useful as
+      a first hop for spreadsheet-shaped data; chain with sharegpt-to-chatml.

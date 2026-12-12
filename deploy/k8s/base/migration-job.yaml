@@ -1,0 +1,68 @@
+# Schema migration, run once per release *before* the API rollout.
+#
+# Two separate database roles, deliberately:
+#
+#   onrup_migrator — owns the schema, may run DDL. Used only by this Job.
+#   onrup_api      — DML only, owns nothing, so RLS policies actually bind it.
+#
+# A table's owner bypasses its own row-level security. If the API connected as
+# the owner, every tenant-isolation policy in migration 12 would be inert while
+# still appearing to be a control. `onrup api` checks this at startup and
+# refuses to serve production traffic as a role that bypasses RLS.
+#
+# Letting each API replica migrate on boot instead would have N replicas racing
+# the same DDL during a rollout.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: onrup-migrate
+  labels:
+    app.kubernetes.io/name: onrup-migrate
+    app.kubernetes.io/part-of: onrup
+  annotations:
+    # The Job name must be unique per release. CI patches this to the image
+    # digest so a re-apply of the same release is a no-op instead of an error.
+    onrup.com/release: replace-with-release-id
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: onrup-migrate
+    spec:
+      restartPolicy: Never
+      serviceAccountName: onrup-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/goodput-dev/onrup:replace-with-digest
+          args: ["db", "migrate"]
+          env:
+            - name: ONRUP_ENV
+              value: production
+            - name: RUST_LOG
+              value: info,sqlx=info
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: onrup-api
+                  key: migrator-database-url
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["case_id", "alias_a", "alias_b", "winner", "critical_regression"],
+  "properties": {
+    "case_id": {"type": "string", "minLength": 1},
+    "alias_a": {"type": "object"},
+    "alias_b": {"type": "object"},
+    "winner": {"enum": ["a", "b", "tie", "invalid"]},
+    "critical_regression": {"type": "boolean"},
+    "reason": {"type": "string"}
+  }
+}

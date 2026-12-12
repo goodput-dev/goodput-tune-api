@@ -1,0 +1,167 @@
+# Default-deny for the namespace, then explicit allowances.
+#
+# Egress matters more than ingress here: automation Jobs run model-authored
+# code, and the API holds Stripe and object-storage credentials. Without an
+# egress policy a compromised pod can reach anything the node can.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  labels:
+    app.kubernetes.io/part-of: onrup
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# DNS is required by everything; without it the allowances below cannot even
+# resolve a hostname.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  labels:
+    app.kubernetes.io/part-of: onrup
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: onrup-api
+  labels:
+    app.kubernetes.io/name: onrup-api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only the ingress controller may reach the API. Nothing else in the
+    # cluster has a reason to, and the automation Jobs specifically must not.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    # Managed Postgres, object storage, Stripe, and SMTP all live outside the
+    # cluster. Restricted to TLS ports plus the Postgres port, and explicitly
+    # excluding link-local and RFC1918 ranges so a compromised pod cannot use
+    # the API's egress allowance to reach the cloud metadata service or other
+    # in-VPC hosts.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 587
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: onrup-commerce-worker
+  labels:
+    app.kubernetes.io/name: onrup-commerce-worker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-commerce-worker
+  policyTypes:
+    - Ingress
+    - Egress
+  # No ingress at all: nothing calls the worker.
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: onrup-console
+  labels:
+    app.kubernetes.io/name: onrup-console
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-console
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - protocol: TCP
+          port: 8080
+  # The console serves static files. It has no egress need whatsoever — the
+  # browser talks to the API directly, not through this pod.
+  egress: []
+---
+# Automation Jobs run model-authored code against untrusted input. They may
+# reach the Ollama API and object storage over TLS and nothing else — not the
+# Kubernetes API, not Postgres, not the metadata service, not each other.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: onrup-automation
+  labels:
+    app.kubernetes.io/name: onrup-automation
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: onrup-automation
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.0.0/16
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
